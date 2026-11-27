@@ -1,47 +1,111 @@
 import { useState } from 'react';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Circle,
+  HeartPulse,
+  HelpCircle,
+  Lock,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import type { CaseAction, CaseState } from '../engine/caseState';
 import type { AskNext } from '../engine/decisions';
 import type { ProtocolCard, Urgency, UrgencyResult } from '../engine/types';
 
 const LEVELS: Urgency[] = ['CRITICAL', 'SERIOUS', 'STABLE'];
+const LANG_LABEL: Record<'hi' | 'gu' | 'en', string> = { hi: 'HINDI', gu: 'GUJARATI', en: 'ENGLISH' };
 
-export function UrgencyBanner({ auto, override, dispatch }: { auto: UrgencyResult; override: Urgency | null; dispatch: (a: CaseAction) => void }) {
+export function UrgencyBanner({
+  auto,
+  override,
+  dispatch,
+}: {
+  auto: UrgencyResult;
+  override: Urgency | null;
+  dispatch: (a: CaseAction) => void;
+}) {
   const level = override ?? auto.level;
+  const icon =
+    level === 'CRITICAL' || level === 'SERIOUS' ? (
+      <AlertOctagon size={18} />
+    ) : level === 'STABLE' ? (
+      <ShieldCheck size={18} />
+    ) : (
+      <ShieldAlert size={18} />
+    );
+
   return (
     <section className={`panel urgency u-${level}`}>
       <div className="u-top">
-        <span className="u-label">Urgency indicator</span>
-        <span className="u-level">{level}</span>
+        <span className="u-label">
+          {icon} Urgency Indicator
+        </span>
+        <span className="u-level">
+          {level === 'CRITICAL' && <span className="pulse-dot red" />}
+          {level}
+        </span>
       </div>
-      <p className="u-why">
-        {override ? `Dispatcher override (auto says ${auto.level})` : `Why: ${auto.reasons.join('; ')}`}
-      </p>
-      <p className="u-note">Provisional, rule-based decision support – not a diagnosis.</p>
-      <div className="actions">
-        {LEVELS.map((l) => (
-          <button key={l} onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: l })}>
-            {l}
-          </button>
-        ))}
-        {override && <button onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: null })}>Auto</button>}
+
+      <div className="u-reasons">
+        {override ? (
+          <span className="reason-pill override">Dispatcher override (auto: {auto.level})</span>
+        ) : (
+          auto.reasons.map((r, i) => (
+            <span key={i} className="reason-pill">
+              {r}
+            </span>
+          ))
+        )}
+      </div>
+
+      <div className="u-bottom">
+        <span className="u-note">Provisional rule-based support – not a diagnosis.</span>
+        <div className="seg-group">
+          {LEVELS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              className={override === l ? 'active-override' : ''}
+              onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: l })}
+            >
+              {l}
+            </button>
+          ))}
+          {override && (
+            <button type="button" onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: null })}>
+              Auto
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
-export function AskNextPanel({ ask }: { ask: AskNext | null }) {
+export function AskNextPanel({ ask, lang }: { ask: AskNext | null; lang: 'hi' | 'gu' | 'en' }) {
   return (
     <section className="panel ask">
-      <h2>Ask next</h2>
+      <div className="panel-head">
+        <div className="panel-title">
+          <HelpCircle size={15} className="icon-amber" />
+          <h2>Ask Next</h2>
+        </div>
+        <span className="meta-pill lang-pill">{LANG_LABEL[lang]}</span>
+      </div>
       {ask ? (
         <>
           <p className="q">“{ask.question}”</p>
-          <p className="muted">
-            {ask.field} · {ask.reason}
+          <p className="muted ask-meta">
+            <span className="ask-field">{ask.field}</span> · {ask.reason}
           </p>
         </>
       ) : (
-        <p className="muted">All key details are covered.</p>
+        <div className="ask-done">
+          <CheckCircle2 size={16} /> All key triage details are covered.
+        </div>
       )}
     </section>
   );
@@ -54,9 +118,10 @@ interface ProtocolProps {
   lang: 'hi' | 'gu' | 'en';
   urgency: Urgency;
   dispatch: (a: CaseAction) => void;
+  onEscalate?: () => void;
 }
 
-export function ProtocolPanel({ state, suggestions, library, lang, urgency, dispatch }: ProtocolProps) {
+export function ProtocolPanel({ state, suggestions, library, lang, urgency, dispatch, onEscalate }: ProtocolProps) {
   const [showEn, setShowEn] = useState(false);
   const active = state.activeProtocol ? library.find((c) => c.id === state.activeProtocol!.id) : null;
   const top = suggestions[0];
@@ -64,27 +129,58 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
   const stillValid = active && suggestions.some((c) => c.id === active.id);
   const l = showEn ? 'en' : lang;
 
+  const totalSteps = active ? active.steps[l].length : 0;
+  const tickedCount = active ? state.activeProtocol!.ticked.length : 0;
+  const progressPct = totalSteps ? Math.round((tickedCount / totalSteps) * 100) : 0;
+
   return (
     <section className="panel protocol">
-      <h2>First-aid reference card</h2>
+      <div className="panel-head">
+        <div className="panel-title">
+          <HeartPulse size={15} className="icon-red" />
+          <h2>First-Aid Reference Card</h2>
+        </div>
+        <span className="meta-pill">AI selects ID only</span>
+      </div>
 
       {changed && (
         <div className="alert">
-          ⚠ Facts changed. Suggested now: <b>{top.title.en}</b>
-          <button onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>Switch – confirm</button>
+          <AlertTriangle size={15} />
+          <span>
+            Facts changed. Suggested now: <b>{top.title.en}</b>
+          </span>
+          <button type="button" className="primary" onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>
+            Switch – confirm
+          </button>
         </div>
       )}
-      {active && !stillValid && !changed && <div className="alert">⚠ The facts behind this card are no longer confirmed. Re-check before continuing.</div>}
+      {active && !stillValid && !changed && (
+        <div className="alert">
+          <AlertTriangle size={15} />
+          <span>The facts behind this card are no longer confirmed. Re-check before continuing.</span>
+        </div>
+      )}
 
       {!active && top && (
         <div className="suggest">
+          <div className="suggest-lock">
+            <Lock size={13} /> Steps hidden until dispatcher confirms
+          </div>
           <div className="title">{top.title.en}</div>
-          <div className="muted">Matched on: {Object.keys(top.requiredTriggers).join(', ')} (confirmed facts only)</div>
+          <div className="trigger-pills">
+            {Object.keys(top.requiredTriggers).map((k) => (
+              <span key={k} className="trigger-pill">
+                {k} confirmed
+              </span>
+            ))}
+          </div>
           <div className="actions">
-            <button className="primary" onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>
-              Confirm – read to caller
+            <button type="button" className="primary" onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>
+              Confirm – Read to Caller
             </button>
-            <button onClick={() => dispatch({ type: 'REJECT_PROTOCOL', id: top.id })}>Reject</button>
+            <button type="button" onClick={() => dispatch({ type: 'REJECT_PROTOCOL', id: top.id })}>
+              Reject
+            </button>
           </div>
         </div>
       )}
@@ -92,14 +188,16 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
       {!active && !top && (
         <div className="fallback">
           {Object.values(state.fields).some((f) => f.status === 'conflict') ? (
-            <p className="muted">A fact is in conflict. Resolve it on the card first – cards use confirmed facts only.</p>
+            <p className="muted">A fact is in conflict. Resolve it on the Dispatch Card first – protocol cards use confirmed facts only.</p>
           ) : urgency === 'ASSESSING' ? (
-            <p className="muted">No card yet – keep asking. Cards appear only from confirmed facts.</p>
+            <p className="muted">No card suggested yet – keep asking. Cards unlock only from confirmed facts.</p>
           ) : (
-            <>
-              <p>No validated protocol for these facts – follow standard SOP.</p>
-              <button onClick={() => alert('Demo only: this would escalate to the on-call doctor.')}>Escalate to on-call doctor (mock)</button>
-            </>
+            <div className="escalate-box">
+              <p>No validated protocol matches these facts – follow standard SOP.</p>
+              <button type="button" onClick={() => onEscalate?.()}>
+                Escalate to on-call medical officer (demo)
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -107,29 +205,55 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
       {active && (
         <div className="active">
           <div className="title">
-            {active.title[l]} <button onClick={() => setShowEn((v) => !v)}>{showEn ? 'Caller language' : 'English'}</button>
+            <span>{active.title[l]}</span>
+            <button type="button" className="lang-toggle" onClick={() => setShowEn((v) => !v)}>
+              {showEn ? 'Caller language' : 'English'}
+            </button>
           </div>
-          <ol>
+
+          <div className="step-progress">
+            <div className="step-progress-bar">
+              <div className="step-progress-fill" style={{ width: `${progressPct}%` }} />
+            </div>
+            <span>
+              {tickedCount}/{totalSteps} steps read
+            </span>
+          </div>
+
+          <div className="steps-list">
             {active.steps[l].map((s, i) => {
               const done = state.activeProtocol!.ticked.includes(i);
               return (
-                <li key={i} className={done ? 'done' : ''}>
-                  <label>
-                    <input type="checkbox" checked={done} disabled={done} onChange={() => dispatch({ type: 'TICK_STEP', index: i })} /> {s}
-                  </label>
-                </li>
+                <button
+                  key={i}
+                  type="button"
+                  disabled={done}
+                  className={`step-item ${done ? 'done' : ''}`}
+                  onClick={() => dispatch({ type: 'TICK_STEP', index: i })}
+                >
+                  <span className="step-check">{done ? <CheckCircle2 size={16} /> : <Circle size={16} />}</span>
+                  <span className="step-num">Step {i + 1}</span>
+                  <span className="step-text">{s}</span>
+                </button>
               );
             })}
-          </ol>
+          </div>
+
           <div className="donot">
+            <div className="donot-head">DO NOT</div>
             {active.doNot[l].map((s, i) => (
-              <div key={i}>⛔ {s}</div>
+              <div key={i} className="donot-row">
+                <Ban size={13} /> <span>{s}</span>
+              </div>
             ))}
           </div>
+
           <div className="source">
             Source: {active.source} · <b>{active.tag}</b> · {active.reviewStatus}
           </div>
-          <button onClick={() => dispatch({ type: 'REJECT_PROTOCOL', id: active.id })}>Stop / reject card</button>
+          <button type="button" className="reject-active" onClick={() => dispatch({ type: 'REJECT_PROTOCOL', id: active.id })}>
+            Stop / reject card
+          </button>
         </div>
       )}
     </section>
