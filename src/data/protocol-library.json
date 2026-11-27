@@ -1,0 +1,191 @@
+[
+  {
+    "id": "not-breathing-cpr",
+    "priority": 1,
+    "title": { "en": "Not breathing – hands-only CPR", "hi": "Saans nahi – haath se CPR", "gu": "શ્વાસ નથી – હાથથી CPR" },
+    "requiredTriggers": { "breathing": ["no"] },
+    "steps": {
+      "en": [
+        "Lay the person flat on their back on a firm floor.",
+        "Put the heel of one hand in the centre of the chest, other hand on top.",
+        "Push hard and fast, about 2 pushes every second. Count out loud with me.",
+        "Do not stop until the ambulance team takes over."
+      ],
+      "hi": [
+        "Unhe seedha peeth ke bal sakht zameen par lita dijiye.",
+        "Ek haath ki hatheli ka nichla hissa chhati ke beech mein rakhiye, doosra haath uske upar.",
+        "Zor se aur tezi se dabaiye, har second mein lagbhag 2 baar. Mere saath ginti kijiye.",
+        "Ambulance team aane tak rukiye mat."
+      ],
+      "gu": [
+        "તેમને પીઠ પર સીધા સખત જમીન પર સુવડાવો.",
+        "એક હથેળીનો નીચલો ભાગ છાતીની વચ્ચે મૂકો, બીજો હાથ તેના ઉપર.",
+        "જોરથી અને ઝડપથી દબાવો, દર સેકન્ડે લગભગ 2 વાર. મારી સાથે ગણતરી કરો.",
+        "એમ્બ્યુલન્સ ટીમ આવે ત્યાં સુધી અટકશો નહીં."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT stop to check for a pulse.", "Do NOT give water or anything by mouth."],
+      "hi": ["Nabz dekhne ke liye mat rukiye.", "Muh mein paani ya kuch bhi mat dijiye."],
+      "gu": ["નાડી તપાસવા માટે અટકશો નહીં.", "મોઢામાં પાણી કે કંઈ પણ આપશો નહીં."]
+    },
+    "source": "Dispatcher-assisted hands-only CPR guidance (e.g. AHA guidelines); Indian First Aid Manual (IRCS & St John Ambulance India)",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  },
+  {
+    "id": "choking",
+    "priority": 2,
+    "title": { "en": "Choking (adult)", "hi": "Gale mein atakna", "gu": "ગળામાં અટકવું" },
+    "requiredTriggers": { "incident": ["choking"] },
+    "steps": {
+      "en": [
+        "If they can cough, ask them to keep coughing hard.",
+        "If they cannot cough, speak or breathe: lean them forward and give 5 firm back blows between the shoulder blades.",
+        "Tell me immediately if they become unconscious."
+      ],
+      "hi": [
+        "Agar woh khaans pa rahe hain, toh zor se khaanste rehne ko kahiye.",
+        "Agar khaans, bol ya saans nahi le pa rahe: aage jhukaiye aur kandhon ke beech peeth par 5 baar zor se thapki dijiye.",
+        "Agar woh behosh ho jaayein toh mujhe turant bataiye."
+      ],
+      "gu": [
+        "જો તેઓ ખાંસી શકે, તો જોરથી ખાંસતા રહેવા કહો.",
+        "જો ખાંસી, બોલી કે શ્વાસ ન લઈ શકે: આગળ નમાવો અને ખભાની વચ્ચે પીઠ પર 5 વાર જોરથી થપકી આપો.",
+        "જો તેઓ બેભાન થઈ જાય તો મને તરત કહો."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT put fingers blindly into the mouth.", "Do NOT give water."],
+      "hi": ["Bina dekhe muh mein ungli mat daaliye.", "Paani mat dijiye."],
+      "gu": ["જોયા વગર મોઢામાં આંગળી નાખશો નહીં.", "પાણી આપશો નહીં."]
+    },
+    "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – choking, adult",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  },
+  {
+    "id": "severe-bleeding",
+    "priority": 3,
+    "title": { "en": "Severe bleeding", "hi": "Zyada khoon behna", "gu": "વધુ લોહી વહેવું" },
+    "requiredTriggers": { "bleeding": ["heavy", "yes"] },
+    "steps": {
+      "en": [
+        "Take a clean cloth and press it firmly on the wound.",
+        "Keep pressing. Do not lift it to check.",
+        "If the cloth soaks through, put another cloth on top and keep pressing."
+      ],
+      "hi": [
+        "Ek saaf kapda lekar ghaav par zor se dabaiye.",
+        "Dabaate rahiye. Dekhne ke liye kapda mat uthaiye.",
+        "Agar kapda bheeg jaaye, toh uske upar doosra kapda rakhiye aur dabaate rahiye."
+      ],
+      "gu": [
+        "એક સ્વચ્છ કપડું લઈને ઘા પર જોરથી દબાવો.",
+        "દબાવતા રહો. જોવા માટે કપડું ઉઠાવશો નહીં.",
+        "જો કપડું ભીંજાઈ જાય, તો તેના ઉપર બીજું કપડું મૂકો અને દબાવતા રહો."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT remove anything stuck in the wound.", "Do NOT remove the soaked cloth."],
+      "hi": ["Ghaav mein phansi koi cheez mat nikaliye.", "Bheega hua kapda mat hataiye."],
+      "gu": ["ઘામાં ફસાયેલી કોઈ વસ્તુ કાઢશો નહીં.", "ભીંજાયેલું કપડું હટાવશો નહીં."]
+    },
+    "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – external bleeding",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  },
+  {
+    "id": "unconscious-breathing",
+    "priority": 4,
+    "title": { "en": "Unconscious but breathing", "hi": "Behosh, par saans chal rahi", "gu": "બેભાન, પણ શ્વાસ ચાલે છે" },
+    "requiredTriggers": { "conscious": ["no"], "breathing": ["yes"] },
+    "steps": {
+      "en": [
+        "Gently turn them onto their side, top knee bent, head tilted slightly back.",
+        "Keep watching their breathing.",
+        "Tell me immediately if breathing stops."
+      ],
+      "hi": [
+        "Dheere se unhe karvat par lita dijiye, upar wala ghutna muda hua, sar thoda peeche.",
+        "Unki saans par nazar rakhiye.",
+        "Agar saans ruk jaaye toh mujhe turant bataiye."
+      ],
+      "gu": [
+        "ધીમેથી તેમને પડખે સુવડાવો, ઉપરનો ઘૂંટણ વાળેલો, માથું થોડું પાછળ.",
+        "તેમના શ્વાસ પર નજર રાખો.",
+        "જો શ્વાસ બંધ થાય તો મને તરત કહો."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT give water or food.", "Do NOT leave them alone.", "Do NOT move them if a neck or back injury is possible, unless they are vomiting."],
+      "hi": ["Paani ya khaana mat dijiye.", "Unhe akela mat chhodiye.", "Gardan ya peeth mein chot ho sakti hai toh mat hilaiye, jab tak ulti na ho."],
+      "gu": ["પાણી કે ખાવાનું આપશો નહીં.", "તેમને એકલા છોડશો નહીં.", "ગરદન કે પીઠમાં ઈજા હોઈ શકે તો હલાવશો નહીં, સિવાય કે ઉલટી થાય."]
+    },
+    "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – recovery position",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  },
+  {
+    "id": "labour",
+    "priority": 5,
+    "title": { "en": "Labour / delivery", "hi": "Prasav / delivery", "gu": "પ્રસૂતિ / ડિલિવરી" },
+    "requiredTriggers": { "incident": ["labour"] },
+    "steps": {
+      "en": [
+        "Help her lie down on her left side or in whatever position is comfortable.",
+        "Keep clean cloths or towels ready.",
+        "If the baby is born, keep the baby warm against the mother's skin and cover both."
+      ],
+      "hi": [
+        "Unhe baayi karvat par ya jaise aaram ho waise leta dijiye.",
+        "Saaf kapde ya towel taiyaar rakhiye.",
+        "Agar baccha paida ho jaaye, toh use maa ki tvacha se lagaakar garam rakhiye aur dono ko dhak dijiye."
+      ],
+      "gu": [
+        "તેમને ડાબા પડખે અથવા જેમ આરામ લાગે તેમ સુવડાવો.",
+        "સ્વચ્છ કપડાં કે ટુવાલ તૈયાર રાખો.",
+        "જો બાળક જન્મી જાય, તો તેને માતાની ત્વચા સાથે રાખીને ગરમ રાખો અને બંનેને ઢાંકો."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT pull the baby or the cord.", "Do NOT cut the cord."],
+      "hi": ["Bacche ya naal ko mat kheenchiye.", "Naal mat kaatiye."],
+      "gu": ["બાળક કે નાળ ખેંચશો નહીં.", "નાળ કાપશો નહીં."]
+    },
+    "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – emergency childbirth",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  },
+  {
+    "id": "burns",
+    "priority": 6,
+    "title": { "en": "Burns", "hi": "Jalna", "gu": "દાઝવું" },
+    "requiredTriggers": { "incident": ["burn"] },
+    "steps": {
+      "en": [
+        "Move away from the fire or heat source if it is safe.",
+        "Cool the burn under cool running tap water for at least 20 minutes.",
+        "Cover loosely with a clean cloth or plastic wrap."
+      ],
+      "hi": [
+        "Agar surakshit ho toh aag ya garam cheez se door ho jaiye.",
+        "Jale hue hisse ko kam se kam 20 minute tak nal ke thande behte paani mein rakhiye.",
+        "Saaf kapde ya plastic wrap se dheele se dhak dijiye."
+      ],
+      "gu": [
+        "જો સુરક્ષિત હોય તો આગ કે ગરમ વસ્તુથી દૂર થાઓ.",
+        "દાઝેલા ભાગને ઓછામાં ઓછી 20 મિનિટ નળના ઠંડા વહેતા પાણીમાં રાખો.",
+        "સ્વચ્છ કપડા કે પ્લાસ્ટિક રેપથી ઢીલું ઢાંકો."
+      ]
+    },
+    "doNot": {
+      "en": ["Do NOT put ice, toothpaste, ghee or oil.", "Do NOT burst blisters.", "Do NOT pull off clothing stuck to the burn."],
+      "hi": ["Baraf, toothpaste, ghee ya tel mat lagaiye.", "Chhaale mat phodiye.", "Chipke hue kapde mat kheenchiye."],
+      "gu": ["બરફ, ટૂથપેસ્ટ, ઘી કે તેલ લગાવશો નહીં.", "ફોલ્લા ફોડશો નહીં.", "ચોંટેલા કપડાં ખેંચશો નહીં."]
+    },
+    "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – burns",
+    "tag": "reference – not clinically validated",
+    "reviewStatus": "DRAFT – pending clinical and language review"
+  }
+]
