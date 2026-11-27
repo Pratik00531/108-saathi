@@ -71,6 +71,28 @@ export function startRecogniser(lang: SpeechLang, continuous: boolean, h: Recogn
   };
 }
 
+let activeAudio: HTMLAudioElement | null = null;
+
+/** Play a pre-recorded realistic call clip, stopping any prior line cleanly. */
+export function playAudioClip(url: string, fallbackText?: string, fallbackLang: 'hi' | 'gu' | 'en' | 'mix' = 'hi') {
+  stopSpeaking();
+  if (typeof Audio === 'undefined') {
+    if (fallbackText) speak(fallbackText, fallbackLang);
+    return;
+  }
+  const audio = new Audio(url);
+  activeAudio = audio;
+  audio.onended = () => {
+    if (activeAudio === audio) activeAudio = null;
+  };
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.catch === 'function') {
+    playPromise.catch(() => {
+      if (fallbackText) speak(fallbackText, fallbackLang);
+    });
+  }
+}
+
 /** Optional: read demo lines aloud so the demo sounds like a call. */
 export function speak(text: string, lang: 'hi' | 'gu' | 'en' | 'mix', rate = 1.05) {
   if (!('speechSynthesis' in window)) return;
@@ -81,5 +103,10 @@ export function speak(text: string, lang: 'hi' | 'gu' | 'en' | 'mix', rate = 1.0
 }
 
 export function stopSpeaking() {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio = null;
+  }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }

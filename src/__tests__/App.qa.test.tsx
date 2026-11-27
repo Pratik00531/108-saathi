@@ -37,6 +37,8 @@ describe('108 Saathi full UI & safety QA suite', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({

@@ -20,7 +20,7 @@ import { Transcript } from './components/Transcript';
 import { DispatchCard } from './components/DispatchCard';
 import { AskNextPanel, ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
-import { speak, speechSupported, startRecogniser, stopSpeaking, type Recogniser, type SpeechLang } from './voice/speech';
+import { playAudioClip, speak, speechSupported, startRecogniser, stopSpeaking, type Recogniser, type SpeechLang } from './voice/speech';
 
 const LIBRARY = libraryJson as ProtocolCard[];
 const QUICK_COMMANDS = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'] as const;
@@ -103,7 +103,10 @@ export default function App() {
     call.lines.forEach((l, i) => {
       const id = window.setTimeout(() => {
         addLine(l);
-        if (speakAloud) speak(l.text, l.lang);
+        if (speakAloud) {
+          if (l.audio) playAudioClip(l.audio, l.text, l.lang);
+          else speak(l.text, l.lang);
+        }
         if (i === call.lines.length - 1) setRunning('none');
       }, l.t * 1000);
       timers.current.push(id);
