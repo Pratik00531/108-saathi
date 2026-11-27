@@ -61,6 +61,12 @@ src/
 server.mjs     serves the app on port 3000 + /api/config, /api/health
 ```
 
+## Pitch, Demo & Deploy
+
+- **Pitch deck (text-first PDF):** [docs/108-Saathi-Pitch-Deck.pdf](docs/108-Saathi-Pitch-Deck.pdf) (source: [docs/pitch-deck.html](docs/pitch-deck.html))
+- **3-minute demo script:** [docs/demo-script-3min.md](docs/demo-script-3min.md)
+- **Live cloud deploy (Docker):** Includes [render.yaml](render.yaml) for one-click Render deployment (or deploy the `Dockerfile` directly on Railway). Runs with zero required environment secrets.
+
 ## Not in this prototype
 
 Real telephony, maps and ambulance tracking are out of scope for this round. Demo calls use synthetic data only. Do not use this for real calls or clinical decisions.

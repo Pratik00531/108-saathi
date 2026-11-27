@@ -12,6 +12,7 @@ import { parseCommand } from './voice/commands';
 import { speak, speechSupported, startRecogniser, stopSpeaking, type Recogniser, type SpeechLang } from './voice/speech';
 
 const LIBRARY = libraryJson as ProtocolCard[];
+const QUICK_COMMANDS = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'] as const;
 let lineCounter = 0;
 
 export default function App() {
@@ -28,12 +29,25 @@ export default function App() {
   const timers = useRef<number[]>([]);
   const rec = useRef<Recogniser | null>(null);
   const callStart = useRef(Date.now());
+  const cmdInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch('/api/config')
       .then((r) => r.json())
       .then((c) => setLlmMsg(c.message))
       .catch(() => setLlmMsg('LLM key not set – using rule-based extractor'));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      cmdInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
@@ -108,7 +122,7 @@ export default function App() {
 
   const listenCommand = () => {
     setCmdListening(true);
-    const r = startRecogniser('hi-IN', false, {
+    const r = startRecogniser(micLang, false, {
       onFinal: (text) => {
         setCmd(text);
         runCommand(text);
@@ -181,13 +195,22 @@ export default function App() {
             {cmdListening ? '● Listening' : '🎙 Speak command'}
           </button>
           <input
+            ref={cmdInputRef}
             value={cmd}
             onChange={(e) => setCmd(e.target.value)}
-            placeholder='Dispatcher voice command (use Wispr Flow here): "khoon confirm", "saans nahi", "card padho", "step ho gaya"'
+            placeholder='Press / to focus · Dictate with Wispr Flow or type: "khoon confirm", "saans nahi", "card padho", "step ho gaya"'
           />
           <button type="submit">Run</button>
           <span className="feedback">{feedback}</span>
         </form>
+        <div className="cmd-hints">
+          <span>Quick / Wispr Flow commands:</span>
+          {QUICK_COMMANDS.map((q) => (
+            <button key={q} type="button" className="chip" onClick={() => runCommand(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
         <details className="audit">
           <summary>
             Audit log ({state.audit.length}) · {llmMsg}

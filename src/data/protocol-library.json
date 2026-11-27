@@ -18,7 +18,7 @@
         "Ambulance team aane tak rukiye mat."
       ],
       "gu": [
-        "તેમને પીઠ પર સીધા સખત જમીન પર સુવડાવો.",
+        "તેમને સીધા પીઠ પર સખત જમીન પર સુવડાવો.",
         "એક હથેળીનો નીચલો ભાગ છાતીની વચ્ચે મૂકો, બીજો હાથ તેના ઉપર.",
         "જોરથી અને ઝડપથી દબાવો, દર સેકન્ડે લગભગ 2 વાર. મારી સાથે ગણતરી કરો.",
         "એમ્બ્યુલન્સ ટીમ આવે ત્યાં સુધી અટકશો નહીં."
@@ -31,7 +31,7 @@
     },
     "source": "Dispatcher-assisted hands-only CPR guidance (e.g. AHA guidelines); Indian First Aid Manual (IRCS & St John Ambulance India)",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   },
   {
     "id": "choking",
@@ -50,8 +50,8 @@
         "Agar woh behosh ho jaayein toh mujhe turant bataiye."
       ],
       "gu": [
-        "જો તેઓ ખાંસી શકે, તો જોરથી ખાંસતા રહેવા કહો.",
-        "જો ખાંસી, બોલી કે શ્વાસ ન લઈ શકે: આગળ નમાવો અને ખભાની વચ્ચે પીઠ પર 5 વાર જોરથી થપકી આપો.",
+        "જો તેઓ ખાંસી ખાઈ શકે, તો જોરથી ખાંસતા રહેવા કહો.",
+        "જો ખાંસી, બોલી કે શ્વાસ ન લઈ શકે: આગળ નમાવો અને બંને ખભાની વચ્ચે પીઠ પર 5 વાર જોરથી થપકી આપો.",
         "જો તેઓ બેભાન થઈ જાય તો મને તરત કહો."
       ]
     },
@@ -62,7 +62,7 @@
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – choking, adult",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   },
   {
     "id": "severe-bleeding",
@@ -81,8 +81,8 @@
         "Agar kapda bheeg jaaye, toh uske upar doosra kapda rakhiye aur dabaate rahiye."
       ],
       "gu": [
-        "એક સ્વચ્છ કપડું લઈને ઘા પર જોરથી દબાવો.",
-        "દબાવતા રહો. જોવા માટે કપડું ઉઠાવશો નહીં.",
+        "એક સાફ કપડું લઈને ઘા પર જોરથી દબાવો.",
+        "દબાવતા રહો. જોવા માટે કપડું ઉપાડશો નહીં.",
         "જો કપડું ભીંજાઈ જાય, તો તેના ઉપર બીજું કપડું મૂકો અને દબાવતા રહો."
       ]
     },
@@ -93,7 +93,7 @@
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – external bleeding",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   },
   {
     "id": "unconscious-breathing",
@@ -112,7 +112,7 @@
         "Agar saans ruk jaaye toh mujhe turant bataiye."
       ],
       "gu": [
-        "ધીમેથી તેમને પડખે સુવડાવો, ઉપરનો ઘૂંટણ વાળેલો, માથું થોડું પાછળ.",
+        "ધીમેથી તેમને પડખે સુવડાવો, ઉપરનો પગ ઘૂંટણેથી વાળેલો રાખો, માથું થોડું પાછળ.",
         "તેમના શ્વાસ પર નજર રાખો.",
         "જો શ્વાસ બંધ થાય તો મને તરત કહો."
       ]
@@ -124,7 +124,7 @@
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – recovery position",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   },
   {
     "id": "labour",
@@ -138,14 +138,14 @@
         "If the baby is born, keep the baby warm against the mother's skin and cover both."
       ],
       "hi": [
-        "Unhe baayi karvat par ya jaise aaram ho waise leta dijiye.",
+        "Unhe baayi karvat par ya jaise aaram ho waise lita dijiye.",
         "Saaf kapde ya towel taiyaar rakhiye.",
-        "Agar baccha paida ho jaaye, toh use maa ki tvacha se lagaakar garam rakhiye aur dono ko dhak dijiye."
+        "Agar baccha paida ho jaaye, toh use maa ke sharir (skin) se lagaakar garam rakhiye aur dono ko dhak dijiye."
       ],
       "gu": [
         "તેમને ડાબા પડખે અથવા જેમ આરામ લાગે તેમ સુવડાવો.",
-        "સ્વચ્છ કપડાં કે ટુવાલ તૈયાર રાખો.",
-        "જો બાળક જન્મી જાય, તો તેને માતાની ત્વચા સાથે રાખીને ગરમ રાખો અને બંનેને ઢાંકો."
+        "સાફ કપડાં કે ટુવાલ તૈયાર રાખો.",
+        "જો બાળક જન્મી જાય, તો તેને માતાના શરીર (ત્વચા) સાથે અડાડીને ગરમ રાખો અને બંનેને ઢાંકો."
       ]
     },
     "doNot": {
@@ -155,7 +155,7 @@
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – emergency childbirth",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   },
   {
     "id": "burns",
@@ -171,12 +171,12 @@
       "hi": [
         "Agar surakshit ho toh aag ya garam cheez se door ho jaiye.",
         "Jale hue hisse ko kam se kam 20 minute tak nal ke thande behte paani mein rakhiye.",
-        "Saaf kapde ya plastic wrap se dheele se dhak dijiye."
+        "Saaf kapde ya plastic wrap se dheela dhak dijiye."
       ],
       "gu": [
         "જો સુરક્ષિત હોય તો આગ કે ગરમ વસ્તુથી દૂર થાઓ.",
         "દાઝેલા ભાગને ઓછામાં ઓછી 20 મિનિટ નળના ઠંડા વહેતા પાણીમાં રાખો.",
-        "સ્વચ્છ કપડા કે પ્લાસ્ટિક રેપથી ઢીલું ઢાંકો."
+        "સાફ કપડા કે પ્લાસ્ટિક રેપથી ઢીલું ઢાંકો."
       ]
     },
     "doNot": {
@@ -186,6 +186,6 @@
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – burns",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – pending clinical and language review"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
   }
 ]

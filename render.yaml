@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: 108-saathi
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: LLM_API_KEY
+        value: ""

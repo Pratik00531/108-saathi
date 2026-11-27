@@ -21,31 +21,36 @@ export interface CommandResult {
 const FIELD_WORDS: [FieldKey, RegExp][] = [
   ['bleeding', /khoon|khun|blood|bleed|लोही|खून|લોહી/i],
   ['breathing', /saans|saas|breath|सांस|साँस|શ્વાસ/i],
-  ['conscious', /hosh|conscious|behosh|होश|ભાન/i],
-  ['location', /location|jagah|jagha|address|pata|jagya|સરનામ|જગ્યા/i],
-  ['patients', /\blog\b|patients?|people|ghayal|લોકો|જણ/i],
+  ['conscious', /hosh|conscious|unconscious|behosh|होश|बेहोश|ભાન|બેભાન/i],
+  ['location', /location|jagah|jagha|address|pata|jagya|पता|जगह|लोकेशन|સરનામ|જગ્યા/i],
+  ['patients', /\blog\b|patients?|people|ghayal|लोग|લોકો|જણ/i],
   ['incident', /incident|ghatna|kya hua|ઘટના/i],
   ['callback', /number|phone|નંબર/i],
 ];
 
-const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|હા\b|હા$/i;
-const NO = /\b(nahi|nahin|nai|no|band|nathi)\b|નથી|ના$/i;
-const HEAVY = /\b(bahut|zyada|jyada|heavy)\b|બહુ|ખૂબ/i;
-const CONFIRM = /\b(confirm|sahi|correct|theek|ok|pakka)\b|બરાબર|સાચું/i;
-const WRONG = /\b(galat|wrong|hatao|remove|clear)\b|ખોટું/i;
+const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|(?:^|\s)(હા|हां|हाँ|है)(?=\s|$)/i;
+const NO = /\b(nahi|nahin|nai|no|not|band|nathi)\b|(?:^|\s)(નથી|ના|नहीं|नही|बंद)(?=\s|$)/i;
+const HEAVY = /\b(bahut|zyada|jyada|heavy|severe)\b|બહુ|ખૂબ|बहुत|ज्यादा|ज़्यादा/i;
+const CONFIRM = /\b(confirm|sahi|correct|theek|ok|okay|pakka)\b|બરાબર|સાચું|कन्फर्म|सही|ठीक|पक्का/i;
+const WRONG = /\b(galat|wrong|hatao|remove|clear|delete)\b|ખોટું|गलत|हटाओ/i;
 const NUMBERS: Record<string, string> = { ek: '1', one: '1', do: '2', two: '2', teen: '3', three: '3', char: '4', chaar: '4', four: '4', paanch: '5', five: '5' };
 
 export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
-  const text = raw.trim().toLowerCase();
+  const text = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?।]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text) return { action: null, feedback: '' };
 
   // --- protocol card commands ---
-  if (/card|protocol|કાર્ડ/.test(text)) {
-    if (WRONG.test(text) || /reject|nahi chahiye/.test(text)) {
+  if (/card|protocol|કાર્ડ|कार्ड/.test(text)) {
+    if (WRONG.test(text) || /reject|nahi chahiye|stop|रद्द|રદ/.test(text)) {
       const id = ctx.activeProtocolId ?? ctx.suggestedProtocolId;
       return id ? { action: { type: 'REJECT_PROTOCOL', id }, feedback: `Card "${id}" rejected` } : { action: null, feedback: 'No card to reject' };
     }
-    if (/padho|read|confirm|chalu|start|વાંચ/.test(text)) {
+    if (/padho|read|confirm|chalu|start|switch|badlo|વાંચ|બદલો|पढ़ो|पढो|बदलो/.test(text)) {
       return ctx.suggestedProtocolId
         ? { action: { type: 'CONFIRM_PROTOCOL', id: ctx.suggestedProtocolId }, feedback: `Card "${ctx.suggestedProtocolId}" confirmed – read it to the caller` }
         : { action: null, feedback: 'No validated card suggested yet' };
@@ -53,7 +58,7 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
   }
 
   // --- step done ---
-  if (/step|ho gaya|ho gya|done|agla|next|થઈ ગયું/.test(text) && ctx.activeProtocolId && ctx.nextStepIndex !== null) {
+  if (/step|ho gaya|ho gya|done|agla|next|થઈ ગયું|સ્ટેપ|આગળ|स्टेप|हो गया|अगला/.test(text) && ctx.activeProtocolId && ctx.nextStepIndex !== null) {
     return { action: { type: 'TICK_STEP', index: ctx.nextStepIndex }, feedback: `Step ${ctx.nextStepIndex + 1} marked done` };
   }
 
@@ -67,7 +72,7 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
   }
 
   // --- patients by number: "teen log", "3 log" ---
-  const num = text.match(/\b(\d+|ek|do|teen|char|chaar|paanch|one|two|three|four|five)\s*(log|people|patients|ghayal)/);
+  const num = text.match(/(?:^|\s)(\d+|ek|do|teen|char|chaar|paanch|one|two|three|four|five)\s*(log|people|patients|ghayal|लोग|લોકો|જણ)(?=\s|$)/);
   if (num) {
     const value = NUMBERS[num[1]] ?? num[1];
     return { action: { type: 'CONFIRM_FIELD', field: 'patients', value }, feedback: `Patients confirmed: ${value}` };
@@ -80,8 +85,8 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
 
   if (WRONG.test(text)) return { action: { type: 'CLEAR_FIELD', field }, feedback: `${field} marked wrong and cleared` };
 
-  // "behosh" alone means conscious = no
-  if (field === 'conscious' && /behosh|બેભાન/.test(text)) {
+  // "behosh" / "unconscious" alone means conscious = no
+  if (field === 'conscious' && /behosh|unconscious|not responding|बेहोश|બેભાન/.test(text)) {
     return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: 'conscious confirmed: no' };
   }
   if (field === 'bleeding' && HEAVY.test(text)) {

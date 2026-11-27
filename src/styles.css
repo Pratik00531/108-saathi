@@ -122,6 +122,9 @@ footer { border-top: 1px solid var(--line); padding: 10px 16px; }
 .command input { flex: 1; padding: 8px 10px; }
 .command .feedback { font-size: 13px; color: var(--confirmed); min-width: 180px; }
 .command button.listening { border-color: var(--critical); color: #f87171; }
+.cmd-hints { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.cmd-hints .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel); border-color: var(--line); color: var(--muted); }
+.cmd-hints .chip:hover { color: var(--text); border-color: var(--confirmed); }
 .audit { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .audit ul { max-height: 120px; overflow: auto; margin: 6px 0 0; padding-left: 16px; }
 
