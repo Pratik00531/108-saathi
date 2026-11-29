@@ -5,21 +5,26 @@
   "description": "Voice-first AI co-pilot for 108 emergency dispatchers in India (hackathon prototype).",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build",
     "start": "node server.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:ui": "vite"
   },
   "dependencies": {
-    "lucide-react": "^1.82.0",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource/noto-sans": "^5.3.0",
+    "@fontsource/noto-sans-devanagari": "^5.3.0",
+    "@fontsource/noto-sans-gujarati": "^5.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tabler/icons": "^3.53.0",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
     "vitest": "^2.1.9"

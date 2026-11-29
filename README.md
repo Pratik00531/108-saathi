@@ -15,6 +15,8 @@ docker compose up --build
 
 Open **http://localhost:3000**. No `.env` or API key is needed.
 
+Live link: deploy free on Render with the included `render.yaml` (Docker, health check on `/api/health`).
+
 Without Docker: `npm install && npm run build && npm start` (or `npm run dev` for development). Run tests with `npm test`.
 
 > Live mic and "Speak command" use the browser's Web Speech API – use **Chrome or Edge**. Demo calls work in any browser.
@@ -28,8 +30,17 @@ Without Docker: `npm install && npm run build && npm start` (or `npm run dev` fo
 4. **Urgency indicator** (CRITICAL / SERIOUS / STABLE / ASSESSING) with the reasons. Missing facts never produce STABLE. The dispatcher can override.
 5. **Ask next.** The single most important missing or conflicting question, in the caller's language (from a fixed question bank).
 6. **First-aid reference card.** Selected from a fixed library only when its trigger facts are confirmed. Steps appear only after the dispatcher confirms, in the caller's language, with a "Do NOT" list and source.
-7. **Dispatcher voice commands.** Speak or dictate with **Wispr Flow** into the command bar: `khoon confirm`, `saans nahi`, `teen log`, `location galat`, `card padho`, `step ho gaya`, `urgency critical`.
-8. **Audit log.** Every extracted fact, conflict, confirmation, override and step is timestamped.
+7. **Dispatcher voice commands.** Press `/` anywhere, then speak or dictate with **Wispr Flow** into the command bar, or tap an example chip: `khoon confirm`, `saans nahi`, `teen log`, `location galat`, `card padho`, `step ho gaya`, `urgency critical`.
+8. **Record of the call.** Every extracted fact, conflict, confirmation, override and step is timestamped.
+
+## Speech engine
+
+Speech becomes text in one of two ways, and the same language rules read the result:
+
+- **ElevenLabs Scribe (real engine, optional).** Put `ELEVENLABS_API_KEY` in `.env` (or the Render dashboard). The server proxies `/api/transcribe`, so the key never reaches the browser, with a per-IP limit for public links. Live calls are cut into utterances on silence and each one is transcribed. Demo calls send each recorded caller clip through the same engine.
+- **Browser engine (no key).** Chrome/Edge Web Speech API for live calls. Demo calls fall back to their reference transcript.
+
+In both modes a line reaches the incident tag only after the person finishes speaking; while they speak you see live captions. The rules understand Roman Hinglish, Devanagari and Gujarati script, including digits and spelling variants that speech engines produce. Demo noise is simulated on playback, so a demo line's confidence is the lower of the engine's score and the simulated line quality.
 
 ## Safety by design (enforced in code and tests)
 
@@ -61,11 +72,15 @@ src/
 server.mjs     serves the app on port 3000 + /api/config, /api/health
 ```
 
-## Pitch, Demo & Deploy
+## Demo-call voices
 
-- **Pitch deck (text-first PDF):** [docs/108-Saathi-Pitch-Deck.pdf](docs/108-Saathi-Pitch-Deck.pdf) (source: [docs/pitch-deck.html](docs/pitch-deck.html))
-- **3-minute demo script:** [docs/demo-script-3min.md](docs/demo-script-3min.md)
-- **Live cloud deploy (Docker):** Includes [render.yaml](render.yaml) for one-click Render deployment (or deploy the `Dockerfile` directly on Railway). Runs with zero required environment secrets.
+The demo calls play recorded voices from `public/audio` (listed in `public/audio/manifest.json`): one call-taker voice across every call, and a different caller voice per call. A call without recordings (currently the English call) plays silently. Caller audio is passed through a telephone band-pass filter with light background noise in the browser, so it sounds like a phone line.
+
+The MP3s live in `public/audio` and are committed, so the app needs no key. To recast or regenerate them, the team sets `ELEVENLABS_API_KEY` in `.env` and runs `node scripts/generate-voices.mjs --find` (browse Indian voices) and then `node scripts/generate-voices.mjs`. Casting is in `scripts/voices.json`. If no recordings are present, demo calls play silently.
+
+## Pitch material
+
+`docs/108-Saathi-Pitch-Deck.pdf` (source `docs/pitch-deck.html`) and `docs/demo-script-3min.md`.
 
 ## Not in this prototype
 

@@ -1,5 +1,10 @@
 import type { CaseAction } from '../engine/caseState';
-import type { FieldKey, Urgency } from '../engine/types';
+import type { FieldKey, ProtocolCard, Urgency } from '../engine/types';
+import { FIELD_LABELS, URGENCY_TEXT, valueText } from '../components/labels';
+import library from '../data/protocol-library.json';
+
+const cardName = (id: string) => (library as ProtocolCard[]).find((c) => c.id === id)?.title.en ?? id;
+const set = (f: FieldKey, v: string) => `${FIELD_LABELS[f]} set to ${valueText(f, v).toLowerCase()}.`;
 
 /**
  * Dispatcher voice/text commands (works with Wispr Flow dictation, the mic button, or typing).
@@ -21,45 +26,40 @@ export interface CommandResult {
 const FIELD_WORDS: [FieldKey, RegExp][] = [
   ['bleeding', /khoon|khun|blood|bleed|लोही|खून|લોહી/i],
   ['breathing', /saans|saas|breath|सांस|साँस|શ્વાસ/i],
-  ['conscious', /hosh|conscious|unconscious|behosh|होश|बेहोश|ભાન|બેભાન/i],
-  ['location', /location|jagah|jagha|address|pata|jagya|पता|जगह|लोकेशन|સરનામ|જગ્યા/i],
-  ['patients', /\blog\b|patients?|people|ghayal|लोग|લોકો|જણ/i],
+  ['conscious', /hosh|conscious|behosh|होश|ભાન/i],
+  ['location', /location|jagah|jagha|address|pata|jagya|સરનામ|જગ્યા/i],
+  ['patients', /\blog\b|patients?|people|ghayal|લોકો|જણ/i],
   ['incident', /incident|ghatna|kya hua|ઘટના/i],
   ['callback', /number|phone|નંબર/i],
 ];
 
-const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|(?:^|\s)(હા|हां|हाँ|है)(?=\s|$)/i;
-const NO = /\b(nahi|nahin|nai|no|not|band|nathi)\b|(?:^|\s)(નથી|ના|नहीं|नही|बंद)(?=\s|$)/i;
-const HEAVY = /\b(bahut|zyada|jyada|heavy|severe)\b|બહુ|ખૂબ|बहुत|ज्यादा|ज़्यादा/i;
-const CONFIRM = /\b(confirm|sahi|correct|theek|ok|okay|pakka)\b|બરાબર|સાચું|कन्फर्म|सही|ठीक|पक्का/i;
-const WRONG = /\b(galat|wrong|hatao|remove|clear|delete)\b|ખોટું|गलत|हटाओ/i;
+const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|હા\b|હા$/i;
+const NO = /\b(nahi|nahin|nai|no|band|nathi)\b|નથી|ના$/i;
+const HEAVY = /\b(bahut|zyada|jyada|heavy)\b|બહુ|ખૂબ/i;
+const CONFIRM = /\b(confirm|sahi|correct|theek|ok|pakka)\b|બરાબર|સાચું/i;
+const WRONG = /\b(galat|wrong|hatao|remove|clear)\b|ખોટું/i;
 const NUMBERS: Record<string, string> = { ek: '1', one: '1', do: '2', two: '2', teen: '3', three: '3', char: '4', chaar: '4', four: '4', paanch: '5', five: '5' };
 
 export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
-  const text = raw
-    .trim()
-    .toLowerCase()
-    .replace(/[.,!?।]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const text = raw.trim().toLowerCase();
   if (!text) return { action: null, feedback: '' };
 
   // --- protocol card commands ---
-  if (/card|protocol|કાર્ડ|कार्ड/.test(text)) {
-    if (WRONG.test(text) || /reject|nahi chahiye|stop|रद्द|રદ/.test(text)) {
+  if (/card|protocol|કાર્ડ/.test(text)) {
+    if (WRONG.test(text) || /reject|nahi chahiye/.test(text)) {
       const id = ctx.activeProtocolId ?? ctx.suggestedProtocolId;
-      return id ? { action: { type: 'REJECT_PROTOCOL', id }, feedback: `Card "${id}" rejected` } : { action: null, feedback: 'No card to reject' };
+      return id ? { action: { type: 'REJECT_PROTOCOL', id }, feedback: `${cardName(id)} card removed.` } : { action: null, feedback: 'There is no card to remove.' };
     }
-    if (/padho|read|confirm|chalu|start|switch|badlo|વાંચ|બદલો|पढ़ो|पढो|बदलो/.test(text)) {
+    if (/padho|read|confirm|chalu|start|વાંચ/.test(text)) {
       return ctx.suggestedProtocolId
-        ? { action: { type: 'CONFIRM_PROTOCOL', id: ctx.suggestedProtocolId }, feedback: `Card "${ctx.suggestedProtocolId}" confirmed – read it to the caller` }
-        : { action: null, feedback: 'No validated card suggested yet' };
+        ? { action: { type: 'CONFIRM_PROTOCOL', id: ctx.suggestedProtocolId }, feedback: `${cardName(ctx.suggestedProtocolId)} card ready. Read it to the caller.` }
+        : { action: null, feedback: 'No card fits yet. Confirm the facts first.' };
     }
   }
 
   // --- step done ---
-  if (/step|ho gaya|ho gya|done|agla|next|થઈ ગયું|સ્ટેપ|આગળ|स्टेप|हो गया|अगला/.test(text) && ctx.activeProtocolId && ctx.nextStepIndex !== null) {
-    return { action: { type: 'TICK_STEP', index: ctx.nextStepIndex }, feedback: `Step ${ctx.nextStepIndex + 1} marked done` };
+  if (/step|ho gaya|ho gya|done|agla|next|થઈ ગયું/.test(text) && ctx.activeProtocolId && ctx.nextStepIndex !== null) {
+    return { action: { type: 'TICK_STEP', index: ctx.nextStepIndex }, feedback: `Step ${ctx.nextStepIndex + 1} done.` };
   }
 
   // --- urgency override ---
@@ -67,40 +67,40 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
     const level: Urgency | null = /critical|serious|stable/.test(text)
       ? (text.match(/critical|serious|stable/)![0].toUpperCase() as Urgency)
       : null;
-    if (level) return { action: { type: 'OVERRIDE_URGENCY', level }, feedback: `Urgency overridden to ${level}` };
-    if (WRONG.test(text) || /auto/.test(text)) return { action: { type: 'OVERRIDE_URGENCY', level: null }, feedback: 'Urgency back to automatic' };
+    if (level) return { action: { type: 'OVERRIDE_URGENCY', level }, feedback: `Urgency set to ${URGENCY_TEXT[level].toLowerCase()} by you.` };
+    if (WRONG.test(text) || /auto/.test(text)) return { action: { type: 'OVERRIDE_URGENCY', level: null }, feedback: 'Urgency is automatic again.' };
   }
 
   // --- patients by number: "teen log", "3 log" ---
-  const num = text.match(/(?:^|\s)(\d+|ek|do|teen|char|chaar|paanch|one|two|three|four|five)\s*(log|people|patients|ghayal|लोग|લોકો|જણ)(?=\s|$)/);
+  const num = text.match(/\b(\d+|ek|do|teen|char|chaar|paanch|one|two|three|four|five)\s*(log|people|patients|ghayal)/);
   if (num) {
     const value = NUMBERS[num[1]] ?? num[1];
-    return { action: { type: 'CONFIRM_FIELD', field: 'patients', value }, feedback: `Patients confirmed: ${value}` };
+    return { action: { type: 'CONFIRM_FIELD', field: 'patients', value }, feedback: set('patients', value) };
   }
 
   // --- field commands ---
   const match = FIELD_WORDS.find(([, re]) => re.test(text));
-  if (!match) return { action: null, feedback: `Not understood: "${raw}"` };
+  if (!match) return { action: null, feedback: `Didn't catch a command in "${raw}". Try "khoon confirm" or "card padho".` };
   const field = match[0];
 
-  if (WRONG.test(text)) return { action: { type: 'CLEAR_FIELD', field }, feedback: `${field} marked wrong and cleared` };
+  if (WRONG.test(text)) return { action: { type: 'CLEAR_FIELD', field }, feedback: `${FIELD_LABELS[field]} cleared.` };
 
-  // "behosh" / "unconscious" alone means conscious = no
-  if (field === 'conscious' && /behosh|unconscious|not responding|बेहोश|બેભાન/.test(text)) {
-    return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: 'conscious confirmed: no' };
+  // "behosh" alone means conscious = no
+  if (field === 'conscious' && /behosh|બેભાન/.test(text)) {
+    return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: set(field, 'no') };
   }
   if (field === 'bleeding' && HEAVY.test(text)) {
-    return { action: { type: 'CONFIRM_FIELD', field, value: 'heavy' }, feedback: 'bleeding confirmed: heavy' };
+    return { action: { type: 'CONFIRM_FIELD', field, value: 'heavy' }, feedback: set(field, 'heavy') };
   }
   if (['bleeding', 'breathing', 'conscious'].includes(field)) {
-    if (NO.test(text)) return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: `${field} confirmed: no` };
-    if (YES.test(text) && !CONFIRM.test(text)) return { action: { type: 'CONFIRM_FIELD', field, value: 'yes' }, feedback: `${field} confirmed: yes` };
+    if (NO.test(text)) return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: set(field, 'no') };
+    if (YES.test(text) && !CONFIRM.test(text)) return { action: { type: 'CONFIRM_FIELD', field, value: 'yes' }, feedback: set(field, 'yes') };
   }
   if (CONFIRM.test(text) || YES.test(text)) {
     const current = ctx.fieldValues[field];
     return current
-      ? { action: { type: 'CONFIRM_FIELD', field }, feedback: `${field} confirmed: ${current}` }
-      : { action: null, feedback: `${field} has no value to confirm – say the value` };
+      ? { action: { type: 'CONFIRM_FIELD', field }, feedback: `${FIELD_LABELS[field]} confirmed: ${valueText(field, current).toLowerCase()}.` }
+      : { action: null, feedback: `${FIELD_LABELS[field]} is empty. Say the value instead.` };
   }
-  return { action: null, feedback: `Say "${field} confirm", a value, or "${field} galat"` };
+  return { action: null, feedback: `Say the value, "confirm" or "galat" after ${FIELD_LABELS[field].toLowerCase()}.` };
 }

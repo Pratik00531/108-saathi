@@ -71,6 +71,13 @@ function mergeEvidence(field: FieldState, key: FieldKey, value: string, certaint
     return { next: { ...field, value: top, status: 'heard', evidence }, note: `incident also reported: ${value} (primary: ${top})` };
   }
 
+  if (key === 'bleeding' && field.value && ['yes', 'heavy'].includes(field.value) && ['yes', 'heavy'].includes(value) && !field.confirmedByDispatcher) {
+    // "bleeding" and "heavy bleeding" agree; keep the stronger one, no conflict.
+    const top = field.value === 'heavy' || value === 'heavy' ? 'heavy' : 'yes';
+    const status = certainty === 'heard' ? 'heard' : field.status;
+    return { next: { ...field, value: top, status, evidence }, note: top !== field.value ? `bleeding = ${top}` : null };
+  }
+
   if (field.value === null || field.status === 'unknown') {
     return { next: { ...field, value, status: certainty, evidence }, note: `${key} = ${value} (${certainty})` };
   }
@@ -82,6 +89,10 @@ function mergeEvidence(field: FieldState, key: FieldKey, value: string, certaint
   if (!field.confirmedByDispatcher && field.status === 'guess' && certainty === 'heard') {
     // A clear statement replaces a weak guess (both kept in evidence).
     return { next: { ...field, value, status: 'heard', evidence }, note: `${key} = ${value} (replaces guess ${field.value})` };
+  }
+  if (key === 'patients' && certainty === 'guess' && field.status === 'guess' && Number(value) > Number(field.value)) {
+    // "one more friend was with me": a higher head-count guess raises the guess (never confirms it).
+    return { next: { ...field, value, evidence }, note: `patients may be ${value} (guess)` };
   }
   if (certainty === 'guess') {
     return { next: { ...field, evidence }, note: null };

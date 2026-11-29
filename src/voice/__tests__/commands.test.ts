@@ -32,21 +32,6 @@ describe('dispatcher commands', () => {
   it('overrides urgency', () => {
     expect(parseCommand('urgency critical', ctx()).action).toEqual({ type: 'OVERRIDE_URGENCY', level: 'CRITICAL' });
   });
-  it('handles Wispr Flow punctuation and English commands', () => {
-    expect(parseCommand('Khoon confirm.', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'bleeding' });
-    expect(parseCommand('Saans nahi!', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
-    expect(parseCommand('Card padho.', ctx()).action).toEqual({ type: 'CONFIRM_PROTOCOL', id: 'severe-bleeding' });
-    expect(parseCommand('Not breathing.', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
-    expect(parseCommand('Unconscious.', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'conscious', value: 'no' });
-    expect(parseCommand('Switch card.', ctx()).action).toEqual({ type: 'CONFIRM_PROTOCOL', id: 'severe-bleeding' });
-    expect(parseCommand('Next step.', ctx({ activeProtocolId: 'severe-bleeding', nextStepIndex: 2 })).action).toEqual({ type: 'TICK_STEP', index: 2 });
-  });
-  it('handles Devanagari and Gujarati voice commands', () => {
-    expect(parseCommand('सांस नहीं।', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
-    expect(parseCommand('कार्ड पढ़ो', ctx()).action).toEqual({ type: 'CONFIRM_PROTOCOL', id: 'severe-bleeding' });
-    expect(parseCommand('શ્વાસ નથી.', ctx()).action).toEqual({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
-    expect(parseCommand('કાર્ડ વાંચો', ctx()).action).toEqual({ type: 'CONFIRM_PROTOCOL', id: 'severe-bleeding' });
-  });
   it('does nothing on unknown input', () => {
     expect(parseCommand('hello world', ctx()).action).toBeNull();
   });

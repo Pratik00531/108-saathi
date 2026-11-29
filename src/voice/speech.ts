@@ -49,7 +49,17 @@ export function startRecogniser(lang: SpeechLang, continuous: boolean, h: Recogn
       }
     }
   };
-  rec.onerror = (e: AnyRecognition) => h.onError?.(`Mic error: ${e.error}`);
+  rec.onerror = (e: AnyRecognition) => {
+    const msg =
+      e.error === 'network'
+        ? 'Browser speech service unreachable (Brave/Arc block it, or check internet). Use Chrome/Edge, Wispr Flow in the box, or set ELEVENLABS_API_KEY.'
+        : e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? 'Microphone permission blocked. Allow mic access in the browser.'
+          : e.error === 'no-speech'
+            ? 'Did not hear anything. Try speaking again.'
+            : `Mic error: ${e.error}`;
+    h.onError?.(msg);
+  };
   rec.onend = () => {
     // Chrome stops continuous recognition after silence; restart until the user stops.
     if (continuous && !stopped) {
@@ -69,44 +79,4 @@ export function startRecogniser(lang: SpeechLang, continuous: boolean, h: Recogn
       rec.stop();
     },
   };
-}
-
-let activeAudio: HTMLAudioElement | null = null;
-
-/** Play a pre-recorded realistic call clip, stopping any prior line cleanly. */
-export function playAudioClip(url: string, fallbackText?: string, fallbackLang: 'hi' | 'gu' | 'en' | 'mix' = 'hi') {
-  stopSpeaking();
-  if (typeof Audio === 'undefined') {
-    if (fallbackText) speak(fallbackText, fallbackLang);
-    return;
-  }
-  const audio = new Audio(url);
-  activeAudio = audio;
-  audio.onended = () => {
-    if (activeAudio === audio) activeAudio = null;
-  };
-  const playPromise = audio.play();
-  if (playPromise && typeof playPromise.catch === 'function') {
-    playPromise.catch(() => {
-      if (fallbackText) speak(fallbackText, fallbackLang);
-    });
-  }
-}
-
-/** Optional: read demo lines aloud so the demo sounds like a call. */
-export function speak(text: string, lang: 'hi' | 'gu' | 'en' | 'mix', rate = 1.05) {
-  if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text.replace(/\[unclear\]/gi, ''));
-  u.lang = lang === 'gu' ? 'gu-IN' : lang === 'en' ? 'en-IN' : 'hi-IN';
-  u.rate = rate;
-  window.speechSynthesis.speak(u);
-}
-
-export function stopSpeaking() {
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio = null;
-  }
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }

@@ -1,0 +1,36 @@
+{
+  "generatedWith": "team recordings",
+  "voices": {},
+  "calls": {
+    "hinglish-accident": [
+      "hinglish-accident/00.mp3",
+      "hinglish-accident/01.mp3",
+      "hinglish-accident/02.mp3",
+      "hinglish-accident/03.mp3",
+      "hinglish-accident/04.mp3",
+      "hinglish-accident/05.mp3",
+      "hinglish-accident/06.mp3",
+      "hinglish-accident/07.mp3",
+      "hinglish-accident/08.mp3",
+      "hinglish-accident/09.mp3"
+    ],
+    "gujarati-labour": [
+      "gujarati-labour/00.mp3",
+      "gujarati-labour/01.mp3",
+      "gujarati-labour/02.mp3",
+      "gujarati-labour/03.mp3",
+      "gujarati-labour/04.mp3",
+      "gujarati-labour/05.mp3",
+      "gujarati-labour/06.mp3"
+    ],
+    "noisy-cardiac": [
+      "noisy-cardiac/00.mp3",
+      "noisy-cardiac/01.mp3",
+      "noisy-cardiac/02.mp3",
+      "noisy-cardiac/03.mp3",
+      "noisy-cardiac/04.mp3",
+      "noisy-cardiac/05.mp3",
+      "noisy-cardiac/06.mp3"
+    ]
+  }
+}

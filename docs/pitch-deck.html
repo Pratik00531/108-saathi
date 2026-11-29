@@ -309,7 +309,7 @@
         <div class="card">
           <h3>1. Live Multilingual Transcript</h3>
           <ul>
-            <li>Captures caller speech in <code>hi-IN</code>, <code>gu-IN</code>, and <code>en-IN</code> in the caller’s original words.</li>
+            <li>Real speech engine (ElevenLabs Scribe v2) detects Hindi, Gujarati, English or a mix on <b>every sentence</b> — no language picker. Keeps the caller’s original words; low-confidence language guesses retry with the language the caller was speaking.</li>
             <li>Displays timestamp, language tag, and speaker role.</li>
             <li>Low-confidence (&lt; 0.6) or <code>[unclear]</code> audio is visibly flagged and excluded from extraction.</li>
           </ul>
@@ -352,7 +352,7 @@
   <section class="slide">
     <div class="header">
       <span class="kicker">3. Safety Architecture (Enforced in Code &amp; Tests)</span>
-      <span class="badge">26+ Automated Unit &amp; Safety Tests</span>
+      <span class="badge">42 Automated Unit, UI &amp; Safety Tests</span>
     </div>
     <div style="flex:1; display:flex; flex-direction:column; gap:16px;">
       <h2>Deterministic guardrails prevent AI hallucination and silent errors</h2>
@@ -452,9 +452,9 @@
         <tbody>
           <tr>
             <td><b>Caller Speech-to-Text (STT)</b></td>
-            <td>Browser Web Speech API (<code>hi-IN</code>, <code>gu-IN</code>, <code>en-IN</code>) — ₹0, no keys.</td>
+            <td><b>ElevenLabs Scribe v2</b> through our server (key never reaches the browser; per-IP and daily caps). Without a key: browser Web Speech API — ₹0.</td>
             <td>CTI call-audio fork + Indic STT (Bhashini / Sarvam / self-hosted Whisper-Indic).</td>
-            <td>Swap STT behind one adapter interface, or fall back to on-prem Whisper / Bhashini public API. Dispatcher still types/edits any field manually.</td>
+            <td>One adapter (<code>/api/transcribe</code>): swap to Bhashini / Sarvam / self-hosted Whisper, or fall back to the free browser engine automatically. Dispatcher can always type or edit any field.</td>
           </tr>
           <tr>
             <td><b>Dispatcher Voice Control</b></td>
@@ -550,8 +550,8 @@
           <h3>Implemented &amp; Verified</h3>
           <ul>
             <li><b>Stack:</b> React 18 + TypeScript + Vite + Node 20 Alpine Docker (<code>server.mjs</code> on port <code>3000</code>).</li>
-            <li><b>3 Synthetic Call Scenarios:</b> Hinglish road accident with heavy bleeding; Gujarati labour with negation; noisy cardiac collapse where breathing flips <code>yes → no</code> mid-call.</li>
-            <li><b>Live Mic + Wispr Flow:</b> Browser Web Speech API (<code>hi-IN</code>, <code>gu-IN</code>, <code>en-IN</code>) + Wispr Flow-ready dispatcher command bar (press <code>/</code> to focus).</li>
+            <li><b>4 Synthetic Call Scenarios with recorded voices:</b> Hinglish road accident with heavy bleeding; Gujarati labour with negation; noisy collapse where breathing flips <code>yes → no</code> mid-call; Indian-English choking call. Lines reach the incident tag only after the speaker finishes.</li>
+            <li><b>Live calls with a real speech engine:</b> the mic is cut into utterances on silence and each is transcribed by ElevenLabs Scribe with automatic language detection; rules read Roman Hinglish, Devanagari and Gujarati script. Wispr Flow-ready command bar (press <code>/</code>).</li>
             <li><b>Zero-Key Startup:</b> Runs out-of-the-box with no <code>.env</code>; <code>/api/config</code> reports optional key status cleanly.</li>
           </ul>
         </div>
@@ -560,7 +560,7 @@
           <ul>
             <li><b>No map/GPS routing or ambulance tracking</b> — focused 100% on the call-intake &amp; triage voice co-pilot flow.</li>
             <li><b>No fake crew app or live PSTN telephony</b> — synthetic audio/calls only.</li>
-            <li><b>~1,780+ lines of original TypeScript/React/Node code</b> with automated Vitest coverage on safety invariants, extraction, urgency, and voice commands.</li>
+            <li><b>~2,400 lines of original TypeScript/React/Node code (+460 lines of tests)</b> with automated Vitest coverage on safety invariants, extraction, urgency, and voice commands.</li>
             <li><b>Submission Repo:</b> <code>github.com/Pratik00531/108-saathi</code></li>
           </ul>
         </div>

@@ -1,6 +1,24 @@
 import { AREAS, AREA_ALIASES, HEDGE_RE, LANDMARK_RE, RULES, isNegatedAfter } from './lexicon';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type TranscriptLine } from './types';
 
+/**
+ * Normalises speech-to-text output so one rule set covers every engine:
+ * NFC, chandrabindu → anusvara, nukta removed, Devanagari/Gujarati digits → ASCII, danda → full stop.
+ */
+export function normalise(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/\u0901/g, '\u0902')
+    .replace(/\u093C/g, '')
+    .replace(/\u095C/g, '\u0921')
+    .replace(/\u095D/g, '\u0922')
+    .replace(/\u095B/g, '\u091C')
+    .replace(/\u095E/g, '\u092B')
+    .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966))
+    .replace(/[\u0AE6-\u0AEF]/g, (d) => String(d.charCodeAt(0) - 0xae6))
+    .replace(/\u0964/g, '.');
+}
+
 export function isUnclear(line: TranscriptLine): boolean {
   return line.confidence < UNCLEAR_CONFIDENCE || /\[unclear\]/i.test(line.text);
 }
@@ -59,7 +77,7 @@ export function extractLandmarks(text: string): string[] {
  */
 export function extractLine(line: TranscriptLine): Extraction[] {
   if (line.speaker !== 'caller' || isUnclear(line)) return [];
-  const text = line.text;
+  const text = normalise(line.text);
   const results: Extraction[] = [];
   const done = new Set<FieldKey>();
   const hedged = HEDGE_RE.test(text);
@@ -71,6 +89,7 @@ export function extractLine(line: TranscriptLine): Extraction[] {
     const start = m.index;
     const end = start + m[0].length;
     let value = rule.value.startsWith('$') ? m[Number(rule.value.slice(1))] : rule.value;
+    if (rule.field === 'callback') value = value.replace(/\D/g, '');
     if (rule.negValue && isNegatedAfter(text, end)) value = rule.negValue;
     results.push({ field: rule.field, value, certainty: hedged ? 'guess' : rule.certainty, snippet: snippetAround(text, start, end) });
     done.add(rule.field);

@@ -11,9 +11,9 @@ export function computeUrgency(fields: CaseFields): UrgencyResult {
   const serious: string[] = [];
 
   if (v('breathing') === 'no') critical.push('not breathing reported');
-  if (v('conscious') === 'no') critical.push('unconscious / not responding reported');
+  if (v('conscious') === 'no') critical.push('unconscious, not responding');
   if (v('bleeding') === 'heavy') critical.push('heavy bleeding reported');
-  if (v('incident') === 'cardiac') critical.push('possible cardiac emergency reported');
+  if (v('incident') === 'cardiac') critical.push('possible cardiac emergency');
   if (v('incident') === 'choking') critical.push('choking reported');
 
   if (v('breathing') === 'difficult') serious.push('difficulty breathing reported');
@@ -27,7 +27,7 @@ export function computeUrgency(fields: CaseFields): UrgencyResult {
   if (serious.length) return { level: 'SERIOUS', reasons: serious };
 
   const allCoreKnown = v('conscious') === 'yes' && v('breathing') === 'yes' && v('bleeding') === 'no';
-  if (allCoreKnown) return { level: 'STABLE', reasons: ['conscious, breathing, no bleeding – all confirmed'] };
+  if (allCoreKnown) return { level: 'STABLE', reasons: ['awake, breathing and not bleeding, all confirmed'] };
 
   return { level: 'ASSESSING', reasons: ['not enough confirmed information yet'] };
 }
@@ -60,14 +60,15 @@ export function callerLanguage(state: CaseState): 'hi' | 'gu' | 'en' {
 export function computeAskNext(state: CaseState): AskNext | null {
   const lang = callerLanguage(state);
   const conflict = ASK_ORDER.find((k) => state.fields[k].status === 'conflict');
-  if (conflict) return { field: conflict, reason: 'conflicting answers – clarify', question: QUESTIONS[conflict][lang] };
+  if (conflict) return { field: conflict, reason: 'the caller gave two answers, ask again', question: QUESTIONS[conflict][lang] };
   for (const k of ASK_ORDER) {
     const f = state.fields[k];
     if (f.confirmedByDispatcher) continue;
     if (f.status === 'unknown') return { field: k, reason: 'not said yet', question: QUESTIONS[k][lang] };
     if (k === 'location' && f.status === 'guess' && f.value) {
-      const readBack = { hi: `Main dohra raha hoon: ${f.value}. Sahi hai?`, gu: `હું ફરી કહું છું: ${f.value}. બરાબર છે?`, en: `Let me repeat: ${f.value}. Is that right?` };
-      return { field: k, reason: 'location not confirmed – read it back', question: readBack[lang] };
+      const place = f.value.split(' · ').join(', ');
+      const readBack = { hi: `Main dohra raha hoon: ${place}. Sahi hai?`, gu: `હું ફરી કહું છું: ${place}. બરાબર છે?`, en: `Let me repeat: ${place}. Is that right?` };
+      return { field: k, reason: 'not confirmed yet, read it back to the caller', question: readBack[lang] };
     }
   }
   return null;

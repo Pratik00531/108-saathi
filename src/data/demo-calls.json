@@ -1,0 +1,296 @@
+[
+  {
+    "id": "hinglish-accident",
+    "title": "Hinglish – road accident with bleeding",
+    "description": "Code-mixed caller, heavy bleeding, address given by landmarks, one noisy moment.",
+    "caller": "son, early 20s, panicked",
+    "noise": 0.015,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "108, aapki kya emergency hai?",
+        "speak": "एक सौ आठ, आपकी क्या इमरजेंसी है?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.92,
+        "text": "Bhaiya jaldi aao, accident ho gaya, mere papa bike se gir gaye",
+        "speak": "[panicked] भैया जल्दी आओ, एक्सीडेंट हो गया... मेरे पापा बाइक से गिर गए!"
+      },
+      {
+        "t": 8,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.9,
+        "text": "Sar se bahut khoon nikal raha hai, ruk nahi raha",
+        "speak": "[crying] सर से बहुत खून निकल रहा है, रुक नहीं रहा।"
+      },
+      {
+        "t": 12,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Aap kahan par hain?",
+        "speak": "आप कहाँ पर हैं?"
+      },
+      {
+        "t": 14,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.85,
+        "text": "Narodaa mein, petrol pump ke peeche, Ram mandir wali gali",
+        "speak": "[breathing heavily] नरोडा में, पेट्रोल पंप के पीछे, राम मंदिर वाली गली।"
+      },
+      {
+        "t": 19,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.35,
+        "noise": 0.18,
+        "text": "[unclear] … gaadi … log …",
+        "speak": "[shouting] गाड़ी... लोग..."
+      },
+      {
+        "t": 23,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Kya woh baat kar rahe hain?",
+        "speak": "क्या वो बात कर रहे हैं?"
+      },
+      {
+        "t": 25,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.88,
+        "text": "Haan thoda bol rahe hai, aankh khol rahe hai",
+        "speak": "हाँ, थोड़ा बोल रहे हैं... आँख खोल रहे हैं।"
+      },
+      {
+        "t": 29,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.9,
+        "text": "Saans le rahe hain",
+        "speak": "साँस ले रहे हैं।"
+      },
+      {
+        "t": 32,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.95,
+        "text": "Mera number 9876543210 hai",
+        "speak": "मेरा नंबर है नौ आठ सात छह, पाँच चार तीन, दो एक ज़ीरो।"
+      }
+    ]
+  },
+  {
+    "id": "gujarati-labour",
+    "title": "Gujarati – labour pain at home",
+    "description": "Gujarati-only caller in labour, says there is no bleeding.",
+    "caller": "husband, 30s, anxious but steady",
+    "noise": 0.01,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "gu",
+        "confidence": 1,
+        "text": "108, શું ઇમરજન્સી છે?",
+        "speak": "એકસો આઠ, શું ઇમરજન્સી છે?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "gu",
+        "confidence": 0.9,
+        "text": "હેલો, મારી પત્નીને ડિલિવરીનો દુખાવો શરૂ થયો છે",
+        "speak": "[anxious] હેલો, મારી પત્નીને ડિલિવરીનો દુખાવો શરૂ થયો છે."
+      },
+      {
+        "t": 8,
+        "speaker": "caller",
+        "lang": "gu",
+        "confidence": 0.87,
+        "text": "અમે નિકોલમાં છીએ, ગાયત્રી મંદિર પાસે",
+        "speak": "અમે નિકોલમાં છીએ, ગાયત્રી મંદિર પાસે."
+      },
+      {
+        "t": 12,
+        "speaker": "dispatcher",
+        "lang": "gu",
+        "confidence": 1,
+        "text": "તે ભાનમાં છે?",
+        "speak": "તે ભાનમાં છે?"
+      },
+      {
+        "t": 14,
+        "speaker": "caller",
+        "lang": "gu",
+        "confidence": 0.9,
+        "text": "હા, તે ભાનમાં છે, વાત કરે છે",
+        "speak": "હા, તે ભાનમાં છે, વાત કરે છે."
+      },
+      {
+        "t": 18,
+        "speaker": "caller",
+        "lang": "gu",
+        "confidence": 0.88,
+        "text": "શ્વાસ લે છે, પણ દુખાવો બહુ છે",
+        "speak": "[worried] શ્વાસ લે છે, પણ દુખાવો બહુ છે."
+      },
+      {
+        "t": 23,
+        "speaker": "caller",
+        "lang": "gu",
+        "confidence": 0.86,
+        "text": "લોહી નથી",
+        "speak": "ના, લોહી નથી."
+      }
+    ]
+  },
+  {
+    "id": "noisy-cardiac",
+    "title": "Noisy – collapse, breathing changes mid-call",
+    "description": "Background noise, conflicting incident, then breathing changes from yes to no and the CPR card waits for your review.",
+    "caller": "granddaughter, mid 20s, panicking, crowd behind her",
+    "noise": 0.06,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "108, emergency bataiye",
+        "speak": "एक सौ आठ, इमरजेंसी बताइए।"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.8,
+        "text": "Hello! Mere dadaji ko seene mein dard ho raha tha",
+        "speak": "[panicked] हेलो! मेरे दादाजी को सीने में दर्द हो रहा था!"
+      },
+      {
+        "t": 7,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.3,
+        "noise": 0.22,
+        "text": "[unclear] … sab log … jaldi …",
+        "speak": "[shouting] सब लोग... जल्दी..."
+      },
+      {
+        "t": 10,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.82,
+        "text": "Ab woh gir gaye, behosh ho gaye hain",
+        "speak": "[crying] अब वो गिर गए, बेहोश हो गए हैं!"
+      },
+      {
+        "t": 14,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.8,
+        "text": "Bapunagar, char rasta ke paas, Shiv society",
+        "speak": "बापूनगर, चार रस्ता के पास, शिव सोसाइटी।"
+      },
+      {
+        "t": 19,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.78,
+        "text": "Saans le rahe hain",
+        "speak": "हाँ... साँस ले रहे हैं।"
+      },
+      {
+        "t": 24,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.84,
+        "text": "Nahi nahi, ab saans nahi le rahe!",
+        "speak": "[screaming] नहीं नहीं, अब साँस नहीं ले रहे!"
+      }
+    ]
+  },
+  {
+    "id": "english-choking",
+    "title": "English – choking in a restaurant",
+    "description": "Indian English caller, choking, awake but cannot cough.",
+    "caller": "restaurant manager, 40s, urgent but clear",
+    "noise": 0.03,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "en",
+        "confidence": 1,
+        "text": "108 emergency, what is your emergency?",
+        "speak": "One zero eight emergency, what is your emergency?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "en",
+        "confidence": 0.9,
+        "text": "Please help, a man is choking in our restaurant, he can't breathe properly",
+        "speak": "[urgent] Please help, a man is choking in our restaurant, he can't breathe properly!"
+      },
+      {
+        "t": 8,
+        "speaker": "caller",
+        "lang": "en",
+        "confidence": 0.86,
+        "text": "He is holding his throat, he can't cough or talk",
+        "speak": "He is holding his throat... he can't cough or talk."
+      },
+      {
+        "t": 12,
+        "speaker": "dispatcher",
+        "lang": "en",
+        "confidence": 1,
+        "text": "Where are you exactly?",
+        "speak": "Where are you exactly?"
+      },
+      {
+        "t": 14,
+        "speaker": "caller",
+        "lang": "en",
+        "confidence": 0.85,
+        "text": "Satellite, near Shivranjani char rasta, Swagat restaurant",
+        "speak": "Satellite, near Shivranjani char rasta, Swagat restaurant."
+      },
+      {
+        "t": 18,
+        "speaker": "dispatcher",
+        "lang": "en",
+        "confidence": 1,
+        "text": "Is he awake?",
+        "speak": "Is he awake?"
+      },
+      {
+        "t": 20,
+        "speaker": "caller",
+        "lang": "en",
+        "confidence": 0.88,
+        "text": "Yes he is conscious, but his face is turning red",
+        "speak": "[anxious] Yes, he is conscious, but his face is turning red."
+      },
+      {
+        "t": 24,
+        "speaker": "caller",
+        "lang": "en",
+        "confidence": 0.93,
+        "text": "My number is 9824012345",
+        "speak": "My number is nine eight two four zero, one two three four five."
+      }
+    ]
+  }
+]

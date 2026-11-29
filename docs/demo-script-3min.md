@@ -1,59 +1,40 @@
-# 108 Saathi — 3-Minute YouTube Demo Script
+# 108 Saathi — 3-minute demo script
 
-Target runtime: **2m 45s – 2m 55s** (strictly under 3:00).
-Setup before recording:
-- Run `docker compose up --build` (no `.env`), open **http://localhost:3000** in **Chrome or Edge** at 1280×720 or 1920×1080.
-- Have **Wispr Flow** active so pressing `/` focuses the command bar and you can dictate dispatcher commands by voice.
-- Turn on **play audio** checkbox (or speak live into mic if preferred).
+Target: **2:45–2:55**. Record at 1920×1080, browser zoom 100%, Chrome.
 
----
-
-## [0:00 – 0:25] Hook & The Problem (Show landing screen + permanent DEMO banner)
-- **On screen:** Full 3-column dark control-room UI (`Live transcript` | `Dispatch card` | `Urgency + Ask next + First-aid card`), pointing briefly to the top DEMO banner and the `LLM key not set – using rule-based extractor` status in the footer.
-- **Say:**
-  > "Every day, Gujarat 108 handles over 5,200 emergencies — and around 600 cases get logged as 'unknown problem' because panicked callers switch between Hindi, Gujarati, and English and give landmarks like *petrol pump ke peeche*, not street addresses. The dispatcher has to listen, translate, type a form, and calm the caller all at once.
-  > This is **108 Saathi** — a voice-first co-pilot for 108 dispatchers. Notice it starts with one Docker command, zero API keys, and one core rule: **AI selects, it never prescribes.**"
+**Before recording**
+- `.env` has `ELEVENLABS_API_KEY` (with Speech to Text permission). Run `npm run dev` or `docker compose up --build`.
+- Footer must read **Speech engine: ElevenLabs scribe_v2**; header must read **Language: automatic**.
+- Wispr Flow running. Headphones on so the demo audio doesn't leak into the mic.
+- Do one dry run of each part; then click the new-call button to start clean.
 
 ---
 
-## [0:25 – 1:15] Demo 1 — Hinglish Accident + Wispr Flow Dispatcher Commands
-- **Action:** Select **Hinglish – road accident with bleeding** and click **▶ Play demo call**.
-- **On screen:** Watch the transcript stream line by line:
-  - *"Sar se bahut khoon nikal raha hai"* → Bleeding turns green (`heavy`), Urgency jumps to **CRITICAL** with explicit reason (`heavy bleeding reported`), and **Severe bleeding** card appears as a suggestion (steps still hidden!).
-  - *"Narodaa mein, petrol pump ke peeche, Ram mandir wali gali"* → Location turns **yellow (guess)** with `Naroda · petrol pump ke peeche`, and **Ask next** suggests read-back confirmation in Hindi.
-  - `[unclear] … gaadi … log …` (confidence `0.35`) → Greyed out as `unclear – not used`, touches zero fields.
-- **Action (Wispr Flow voice control):** Press `/` (focuses command bar), hold Wispr Flow hotkey and dictate:
-  1. `"location confirm"` → Location turns **blue (dispatcher-confirmed)**.
-  2. `"card padho"` → Severe bleeding protocol steps open in Hindi with Do-NOT warnings and IRCS source attribution.
-  3. `"step ho gaya"` → Step 1 ticks off cleanly.
-- **Say:**
-  > "Notice two safety rules: unclear audio is ignored completely, and fuzzy locations stay yellow until I confirm them by voice. Using Wispr Flow, I didn't touch the form — *location confirm*, *card padho*, *step ho gaya* — and the AI only selected a pre-approved card ID, never generated medical text."
+## 0:00–0:20 · The problem (idle screen)
+**Say:** "Gujarat's 108 handles about 5,200 emergencies a day, and around 600 a day end up logged as 'unknown problem'. Callers panic, switch between Hindi, Gujarati and English, and give landmarks, not addresses. The call taker has to listen, translate and type, all at once. This is 108 Saathi: a voice-first co-pilot for that call taker. One rule: AI selects, it never prescribes."
+
+## 0:20–1:10 · A real live call, real speech engine
+- Click **Take live call**. Speak as a panicked caller, switching language on purpose:
+  1. "Hello, please help, there's been an accident." (English)
+  2. "Mere papa bike se gir gaye, sar se bahut khoon nikal raha hai." (Hinglish)
+  3. "Woh uth nahi rahe… Naroda mein, petrol pump ke peeche." (Hindi)
+- **Point at:** the red wave while you speak, the tag staying empty until you stop, then each line arriving with its language label (English / Mixed / Hindi) and *ElevenLabs scribe_v2*. Bleeding → Heavy, Responsive → Unconscious, the strip fills red: **Critical**. Location stays yellow (a guess).
+- **Say:** "No language picker. The engine detects the language on every sentence, and Saathi only updates the tag after the caller finishes. Location is never auto-confirmed."
+
+## 1:10–1:50 · Hands-free with Wispr Flow
+- Press `/`, dictate with Wispr Flow: **"location confirm"** → blue. **"card padho"** → Severe bleeding steps open in the caller's language with the *Do NOT* list and source. **"step ho gaya"** → step 1 ticks.
+- **Say:** "I never touched the form. And the first-aid text isn't written by AI. It comes word for word from a fixed, sourced library. The AI only picks which card."
+
+## 1:50–2:30 · When the caller contradicts themself
+- **Demo calls → Noisy – collapse, breathing changes mid-call.** Let it play (recorded voices, phone-line sound, background noise).
+- **Point at:** the struck-through noisy line ("Too noisy to use"), then breathing turning orange: **Caller said two things**, and the card panel saying *settle the conflict first*.
+- Dictate **"saans nahi"** → breathing confirmed → **Hands-only CPR** card appears.
+- **Say:** "Noise is ignored, and a contradiction is never silently overwritten. Saathi stops and lets the human decide."
+
+## 2:30–2:50 · Proof and close
+- Open **Record of this call** at the bottom.
+- **Say:** "Every fact, conflict and confirmation is timestamped. 42 automated tests check the safety rules. It starts with one Docker command, and with no key it still runs on the browser's speech engine. 108 Saathi: the call taker decides, Saathi makes sure nothing they hear is lost."
 
 ---
 
-## [1:15 – 1:45] Demo 2 — Gujarati Labour + Negation Handling
-- **Action:** Select **Gujarati – labour pain at home** and click **▶ Play demo call** (or let key lines play).
-- **On screen:**
-  - *"મારી પત્નીને ડિલિવરીનો દુખાવો શરૂ થયો છે"* → `incident: labour`, Urgency: **SERIOUS**.
-  - *"લોહી નથી"* → `bleeding: no` (negation handled properly in Gujarati script).
-  - **Ask next** switches automatically to Gujarati (`શું...` / location read-back).
-- **Say:**
-  > "It works natively in Gujarati too — detecting labour, handling negations like *લોહી નથી* so it doesn't falsely trigger bleeding, and giving the next question in Gujarati."
-
----
-
-## [1:45 – 2:30] Demo 3 — Noisy Collapse & Mid-Call Conflict (`breathing: yes → no`)
-- **Action:** Select **Noisy – collapse, breathing changes mid-call** and click **▶ Play demo call**.
-- **On screen:**
-  - *"Saans le rahe hain"* → `breathing: yes`.
-  - *"Nahi nahi, ab saans nahi le rahe!"* → `breathing` turns **orange (conflict)** with both `yes` and `no` buttons. No CPR card is auto-triggered on a conflict!
-- **Action (Wispr Flow):** Dictate `"saans nahi"` → Conflict resolves to `no` (confirmed), **Not breathing – hands-only CPR** card immediately surfaces, dictate `"card padho"` to reveal CPR steps.
-- **Say:**
-  > "When the caller contradicts themselves mid-call, 108 Saathi never silently overwrites — it flags an orange conflict and blocks breathing cards until I verify. One voice command — *saans nahi*, *card padho* — switches straight to hands-only CPR."
-
----
-
-## [2:30 – 2:50] Audit Log + Closing
-- **Action:** Expand **Audit log** at the bottom showing every timestamped extraction, conflict, confirmation, and ticked step.
-- **Say:**
-  > "Every extracted fact, conflict, voice command, and ticked step is logged with timestamps. All safety rules are enforced in TypeScript and verified by automated tests. 108 Saathi runs in one Docker command with zero secret keys — AI selects, the dispatcher decides, and every second saved reaches the caller faster. Thank you."
+**If something goes wrong while recording:** the demo calls work without a mic; the English call (Demo calls menu) shows the choking card in English.

@@ -146,4 +146,98 @@ describe('demo calls end-to-end', () => {
     expect(s.fields.breathing.status).toBe('conflict');
     expect(computeUrgency(s.fields).level).toBe('CRITICAL');
   });
+
+  it('English choking → CRITICAL + choking card, location from landmarks', () => {
+    const s = run('english-choking');
+    expect(s.fields.incident.value).toBe('choking');
+    expect(s.fields.conscious.value).toBe('yes');
+    expect(s.fields.breathing.value).toBe('difficult');
+    expect(s.fields.location.value).toContain('Satellite');
+    expect(computeUrgency(s.fields).level).toBe('CRITICAL');
+    expect(matchProtocols(s.fields, LIB)[0].id).toBe('choking');
+  });
+
+  it('every demo line has a voice script', () => {
+    for (const c of DEMO_CALLS) for (const l of c.lines) expect(l.speak.length).toBeGreaterThan(2);
+  });
+
+  it('understands the same calls in native script, as a speech engine writes them', () => {
+    const native = (id: string) =>
+      DEMO_CALLS.find((c) => c.id === id)!.lines.reduce(
+        (s, l, i) => caseReducer(s, { type: 'ADD_LINE', line: { ...l, text: l.speak.replace(/\[[^\]]+\]\s*/g, ''), id: `${id}-n${i}` } }),
+        initialCase(),
+      );
+    const acc = native('hinglish-accident');
+    expect(acc.fields.bleeding.value).toBe('heavy');
+    expect(acc.fields.conscious.value).toBe('yes');
+    expect(acc.fields.location.value).toContain('Naroda');
+    expect(matchProtocols(acc.fields, LIB)[0].id).toBe('severe-bleeding');
+    const noisy = native('noisy-cardiac');
+    expect(noisy.fields.conscious.value).toBe('no');
+    expect(noisy.fields.breathing.status).toBe('conflict');
+    expect(noisy.fields.location.value).toContain('Bapunagar');
+    expect(native('gujarati-labour').fields.bleeding.value).toBe('no');
+  });
+});
+
+describe('speech-engine output quirks', () => {
+  it('normalises Devanagari digits, chandrabindu and spaced phone numbers', () => {
+    expect(feed('मेरा नंबर ९८७६५ ४३२१० है').fields.callback.value).toBe('9876543210');
+    expect(feed('साँस नहीं ले रहे').fields.breathing.value).toBe('no');
+    expect(feed('सांस ले रहे हैं').fields.breathing.value).toBe('yes');
+    expect(feed('वो गिर पड़े').fields.incident.value).toBe('fall');
+  });
+
+  it('a live Hindi call from the browser engine (real transcript)', () => {
+    const s = feed(
+      'हेलो हेलो एम आई ऑडिबल',
+      'हेलो मैं यह बोल रहा हूं कि मेरा एक्सीडेंट हो चुका है और',
+      'मेरे',
+      'और मेरे साथ एक और दोस्त था वह अभी',
+      'सुन नहीं पा रहा',
+      'और वह उठ जाग भी नहीं रहा',
+      'और वह जिंदा है खून निकल रहा है उसका',
+    );
+    expect(s.fields.incident.value).toBe('accident');
+    // the caller saying "main bol raha hoon" is NOT the patient being awake
+    expect(s.fields.conscious.value).toBe('no');
+    expect(s.fields.conscious.status).toBe('heard');
+    expect(s.fields.patients).toMatchObject({ value: '2', status: 'guess' });
+    expect(s.fields.bleeding.value).toBe('yes');
+    expect(computeUrgency(s.fields).level).toBe('CRITICAL');
+  });
+
+  it('never reads the caller talking about themself as the patient responding', () => {
+    expect(feed('main bol raha hoon, accident ho gaya').fields.conscious.value).toBeNull();
+    expect(feed('मैं बोल रहा हूं').fields.conscious.value).toBeNull();
+    expect(feed('papa bol rahe hain').fields.conscious.value).toBe('yes');
+    expect(feed('वो बात कर रहे हैं').fields.conscious.value).toBe('yes');
+  });
+
+  it('a live mixed call from ElevenLabs Scribe (real transcript)', () => {
+    const s = feed(
+      'Hello, hello. Am I audible?',
+      'मैं यह कह रहा था कि मेरा accident हो चुका है और मेरे साथ एक और दोस्त था। उसका भी accident हो, मेरे साथ ही था तो...',
+      'वो अभी उठ नहीं रहा। अ, बहुत bleeding हो रही है, सांस भी नहीं ले रहा।',
+      'एक और दोस्त है',
+      'Total हम तीन लोग हैं।',
+    );
+    expect(s.fields.incident.value).toBe('accident');
+    expect(s.fields.conscious.value).toBe('no');
+    expect(s.fields.bleeding.value).toBe('heavy'); // the "nahi" belongs to breathing, not bleeding
+    expect(s.fields.breathing.value).toBe('no');
+    expect(s.fields.patients.value).toBe('3');
+    expect(matchProtocols(s.fields, LIB)[0].id).toBe('not-breathing-cpr');
+  });
+
+  it('"bleeding" after "heavy bleeding" is agreement, not a conflict', () => {
+    const s = feed('bahut khoon nikal raha hai', 'ek ko bleeding ho rahi hai');
+    expect(s.fields.bleeding).toMatchObject({ value: 'heavy', status: 'heard' });
+  });
+
+  it('keeps "not" inside its own clause', () => {
+    expect(feed('khoon nahi nikal raha').fields.bleeding.value).toBe('no');
+    expect(feed('khoon nikal raha hai, saans nahi le rahe').fields.bleeding.value).toBe('yes');
+    expect(feed('ek saans le pa raha hai').fields.breathing.value).toBe('yes');
+  });
 });

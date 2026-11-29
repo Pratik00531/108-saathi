@@ -1,15 +1,4 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import {
-  Mic,
-  PhoneCall,
-  Play,
-  RotateCcw,
-  ShieldCheck,
-  Square,
-  Terminal,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
 import { caseReducer, initialCase } from './engine/caseState';
 import { callerLanguage, computeAskNext, computeUrgency, matchProtocols } from './engine/decisions';
 import type { FieldKey, ProtocolCard, TranscriptLine } from './engine/types';
@@ -18,56 +7,65 @@ import { DEMO_CALLS } from './data/demoCalls';
 import libraryJson from './data/protocol-library.json';
 import { Transcript } from './components/Transcript';
 import { DispatchCard } from './components/DispatchCard';
+import { Icon } from './components/Icon';
 import { AskNextPanel, ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
-import { playAudioClip, speak, speechSupported, startRecogniser, stopSpeaking, type Recogniser, type SpeechLang } from './voice/speech';
+import { speechSupported, startRecogniser, type Recogniser } from './voice/speech';
+import { CallAudio, loadManifest, wait, type AudioManifest } from './voice/callAudio';
+import { startUtteranceRecorder, toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
+import type { LiveSpeech } from './components/Transcript';
+import type { DemoLine } from './data/demoCalls';
 
 const LIBRARY = libraryJson as ProtocolCard[];
-const QUICK_COMMANDS = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'] as const;
 let lineCounter = 0;
-
-const fmtTimer = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+const sttCache = new Map<string, Promise<EngineResult>>();
+const QUICK = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'];
 
 export default function App() {
   const [state, dispatch] = useReducer(caseReducer, undefined, () => initialCase());
   const [demoId, setDemoId] = useState(DEMO_CALLS[0].id);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [speakAloud, setSpeakAloud] = useState(true);
-  const [micLang, setMicLang] = useState<SpeechLang>('hi-IN');
   const [running, setRunning] = useState<'none' | 'demo' | 'mic'>('none');
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [interim, setInterim] = useState('');
+  const [live, setLive] = useState<LiveSpeech | null>(null);
+  const [stt, setStt] = useState<string | null>(null);
   const [cmd, setCmd] = useState('');
   const [feedback, setFeedback] = useState('');
   const [cmdListening, setCmdListening] = useState(false);
   const [llmMsg, setLlmMsg] = useState('');
   const timers = useRef<number[]>([]);
-  const rec = useRef<Recogniser | null>(null);
+  const audio = useRef<CallAudio | null>(null);
+  const runId = useRef(0);
+  const [manifest, setManifest] = useState<AudioManifest | null>(null);
+
+  useEffect(() => {
+    loadManifest().then(setManifest);
+  }, []);
+  const rec = useRef<Recogniser | { stop: () => void } | null>(null);
   const callStart = useRef(Date.now());
-  const cmdInputRef = useRef<HTMLInputElement>(null);
+  const cmdInput = useRef<HTMLInputElement>(null);
+
+  // Press "/" anywhere to jump to the command bar (works with Wispr Flow dictation).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      cmdInput.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     fetch('/api/config')
       .then((r) => r.json())
-      .then((c) => setLlmMsg(c.message))
-      .catch(() => setLlmMsg('LLM key not set – using rule-based extractor'));
-  }, []);
-
-  useEffect(() => {
-    if (running === 'none') return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [running]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      e.preventDefault();
-      cmdInputRef.current?.focus();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+      .then((c) => {
+        setLlmMsg(c.message);
+        setStt(c.stt ?? null);
+      })
+      .catch(() => setLlmMsg('Running on built-in language rules. No AI key set.'));
   }, []);
 
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
@@ -76,54 +74,178 @@ export default function App() {
   const lang = callerLanguage(state);
   const level = state.urgencyOverride ?? urgency.level;
 
-  const addLine = (l: Omit<TranscriptLine, 'id'>) => dispatch({ type: 'ADD_LINE', line: { ...l, id: `line-${lineCounter++}` } });
+  const lastCallerLang = useRef<TranscriptLine['lang'] | undefined>(undefined);
+  const addLine = (l: Omit<TranscriptLine, 'id'>) => {
+    if (l.speaker === 'caller' && l.confidence >= 0.6) lastCallerLang.current = l.lang;
+    dispatch({ type: 'ADD_LINE', line: { ...l, id: `line-${lineCounter++}` } });
+  };
 
   const stopAll = () => {
+    runId.current++;
     timers.current.forEach(clearTimeout);
     timers.current = [];
     rec.current?.stop();
     rec.current = null;
-    stopSpeaking();
-    setInterim('');
+    audio.current?.stop();
+    audio.current = null;
+    setLive(null);
     setRunning('none');
   };
 
   const newCall = () => {
     stopAll();
+    lastCallerLang.current = undefined;
     dispatch({ type: 'RESET' });
-    setElapsedSec(0);
     setFeedback('');
   };
 
-  const playDemoById = (targetId: string) => {
-    setDemoId(targetId);
-    newCall();
-    const call = DEMO_CALLS.find((c) => c.id === targetId)!;
-    setRunning('demo');
-    call.lines.forEach((l, i) => {
-      const id = window.setTimeout(() => {
-        addLine(l);
-        if (speakAloud) {
-          if (l.audio) playAudioClip(l.audio, l.text, l.lang);
-          else speak(l.text, l.lang);
-        }
-        if (i === call.lines.length - 1) setRunning('none');
-      }, l.t * 1000);
-      timers.current.push(id);
+  /** Shows words as they are spoken, like live captions. Resolves when the line is fully shown. */
+  const caption = (l: DemoLine, seconds: number, run: number) => {
+    const words = l.text.split(/\s+/);
+    const step = (seconds * 1000) / Math.max(words.length, 1);
+    words.forEach((_, k) => {
+      const t = window.setTimeout(() => {
+        if (runId.current === run) setLive({ speaker: l.speaker, text: words.slice(0, k + 1).join(' '), phase: 'speaking' });
+      }, k * step);
+      timers.current.push(t);
     });
   };
 
-  const playDemo = () => playDemoById(demoId);
+  /** Real speech engine on the recorded clip, if the server has one. Cached per clip. */
+  const engineText = (url: string, l: DemoLine): Promise<EngineResult> | null => {
+    if (!stt || l.speaker !== 'caller') return null;
+    if (!sttCache.has(url)) {
+      sttCache.set(
+        url,
+        fetch(url)
+          .then((r) => r.blob())
+          .then((b) => transcribeAudio(b, lastCallerLang.current)),
+      );
+    }
+    const p = sttCache.get(url)!;
+    p.catch(() => sttCache.delete(url));
+    return p;
+  };
 
-  const startMic = () => {
+  const playDemo = async (id: string = demoId) => {
+    newCall();
+    const call = DEMO_CALLS.find((c) => c.id === id)!;
+    const run = ++runId.current;
+    setRunning('demo');
+    const files = manifest?.calls[call.id];
+    const withAudio = speakAloud && files && files.length === call.lines.length && files.every(Boolean);
+    const player = withAudio ? new CallAudio() : null;
+    if (player) {
+      audio.current = player;
+      player.preload(files!.map((f) => `/audio/${f}`));
+    }
+    const start = Date.now();
+    callStart.current = start;
+
+    for (let i = 0; i < call.lines.length; i++) {
+      if (runId.current !== run) return;
+      const l = call.lines[i];
+      const isCaller = l.speaker === 'caller';
+      const t = (Date.now() - start) / 1000;
+      const url = files?.[i] ? `/audio/${files[i]}` : null;
+      const engine = url ? engineText(url, l) : null;
+
+      // 1. The person speaks; words appear as captions. Nothing is extracted yet.
+      setLive({ speaker: l.speaker, text: '', phase: 'speaking' });
+      if (player && url) {
+        try {
+          await player.play(url, {
+            phone: isCaller,
+            noise: isCaller ? (l.noise ?? call.noise) : call.noise * 0.25,
+            onStart: (sec) => caption(l, sec * 0.92, run),
+          });
+        } catch {
+          caption(l, 1.5, run);
+          await wait(1500);
+        }
+      } else {
+        const sec = Math.max(1.2, l.text.split(/\s+/).length * 0.38);
+        caption(l, sec, run);
+        await wait(sec * 1000);
+      }
+      if (runId.current !== run) return;
+
+      // 2. Only after they finish: transcribe, then the line is committed and the tag updates.
+      let text = l.text;
+      let lang = l.lang;
+      let confidence = l.confidence;
+      let engineName: string | undefined;
+      if (engine) {
+        setLive({ speaker: l.speaker, text: l.text, phase: 'transcribing' });
+        try {
+          const r = await engine;
+          if (r.text) {
+            text = r.text;
+            lang = r.lang;
+            // Demo noise is simulated on playback, so keep the lower of engine score and simulated line quality.
+            confidence = Math.min(r.confidence, l.confidence);
+            engineName = r.engine;
+          }
+        } catch {
+          /* engine unavailable: keep the reference transcript */
+        }
+        if (runId.current !== run) return;
+      }
+      setLive(null);
+      addLine({ ...l, t, text, lang, confidence, engine: engineName });
+      await wait(isCaller ? 300 : 450);
+    }
+    if (runId.current === run) {
+      audio.current = null;
+      setRunning('none');
+    }
+  };
+
+  const startMic = async () => {
     newCall();
     callStart.current = Date.now();
-    const r = startRecogniser(micLang, true, {
+    const run = runId.current;
+
+    if (stt && typeof MediaRecorder !== 'undefined') {
+      // Real engine: each utterance is cut on silence and transcribed on the server.
+      let queue = Promise.resolve();
+      const r = await startUtteranceRecorder({
+        onSpeaking: (on) => on && setLive({ speaker: 'caller', text: '', phase: 'speaking' }),
+        onUtterance: (blob) => {
+          const at = (Date.now() - callStart.current) / 1000;
+          setLive({ speaker: 'caller', text: '', phase: 'transcribing' });
+          // No language hint: the engine detects Hindi, Gujarati, English or a mix for every utterance.
+          const job = transcribeAudio(blob, lastCallerLang.current);
+          queue = queue.then(async () => {
+            try {
+              const res = await job;
+              if (runId.current !== run || !res.text) return;
+              addLine({ t: at, speaker: 'caller', text: res.text, lang: res.lang, confidence: res.confidence, engine: res.engine });
+            } catch (e) {
+              setFeedback((e as Error).message);
+            } finally {
+              if (runId.current === run) setLive(null);
+            }
+          });
+        },
+        onError: (m) => setFeedback(m),
+      });
+      if (r) {
+        rec.current = r;
+        setRunning('mic');
+      }
+      return;
+    }
+
+    // Browser engine (Web Speech API).
+    // Browser engine (no key): it can only listen for one language, so it uses Hindi/Hinglish,
+    // and each line is labelled by the script it comes back in.
+    const r = startRecogniser('hi-IN', true, {
       onFinal: (text, confidence) => {
-        setInterim('');
-        if (text) addLine({ t: (Date.now() - callStart.current) / 1000, speaker: 'caller', text, lang: micLang === 'gu-IN' ? 'gu' : micLang === 'en-IN' ? 'en' : 'mix', confidence });
+        setLive(null);
+        if (text) addLine({ t: (Date.now() - callStart.current) / 1000, speaker: 'caller', text, lang: toLang('', text), confidence, engine: 'Browser speech' });
       },
-      onInterim: setInterim,
+      onInterim: (text) => setLive({ speaker: 'caller', text, phase: 'speaking' }),
       onError: (m) => setFeedback(m),
       onEnd: () => setRunning('none'),
     });
@@ -149,7 +271,7 @@ export default function App() {
 
   const listenCommand = () => {
     setCmdListening(true);
-    const r = startRecogniser(micLang, false, {
+    const r = startRecogniser('hi-IN', false, {
       onFinal: (text) => {
         setCmd(text);
         runCommand(text);
@@ -162,105 +284,93 @@ export default function App() {
 
   useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (running === 'none') return;
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [running]);
+  const lastT = state.lines.length ? state.lines[state.lines.length - 1].t : 0;
+  const elapsed = running !== 'none' ? (now - callStart.current) / 1000 : lastT;
+  const clock = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}`;
+  const tagNo = String(state.startedAt).slice(-5);
+  const onCall = running !== 'none';
+
   return (
     <div className="app">
-      <div className="demo-banner">DEMO – not connected to real emergency services. Protocol content is reference only.</div>
-      <header>
-        <div className="brand-group">
-          <div className="brand">
-            <span className="logo">
-              <PhoneCall size={16} /> 108
-            </span>
-            <div className="brand-text">
-              <span className="brand-name">Saathi</span>
-              <span className="sub">ERC Dispatcher Co-Pilot</span>
-            </div>
-          </div>
-          <div className={`status-beacon ${running !== 'none' ? 'active' : ''}`}>
-            {running !== 'none' && (
-              <span className="eq" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            )}
-            <span>
-              {running === 'demo'
-                ? `DEMO CALL · ${fmtTimer(elapsedSec)}`
-                : running === 'mic'
-                  ? `LIVE MIC · ${micLang.toUpperCase()} · ${fmtTimer(elapsedSec)}`
-                  : state.lines.length > 0
-                    ? `CALL LOGGED · ${fmtTimer(elapsedSec)}`
-                    : 'STANDBY'}
-            </span>
-          </div>
+      <div className="demo-banner">Demo only. Not connected to real emergency services. First-aid text is reference material.</div>
+      <header className="top">
+        <div className="mark">
+          <span className="plate">108</span>
+          <span className="word">Saathi</span>
+          <span className="desc">Co-pilot for emergency call takers</span>
+        </div>
+
+        <div className={`status ${onCall ? 'live' : ''}`}>
+          <span className="pulse" aria-hidden />
+          <span>{onCall ? 'On call' : state.lines.length ? 'Call ended' : 'Waiting for a call'}</span>
+          <time>{clock}</time>
         </div>
 
         <div className="controls">
-          <div className="ctrl-group">
-            <select aria-label="Demo scenario" value={demoId} onChange={(e) => setDemoId(e.target.value)} disabled={running !== 'none'}>
+          <details className="demo-menu" open={demoOpen} onToggle={(e) => setDemoOpen((e.target as HTMLDetailsElement).open)}>
+            <summary>Demo calls</summary>
+            <div className="menu">
               {DEMO_CALLS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
+                <button
+                  key={c.id}
+                  className={`menu-item ${c.id === demoId ? 'current' : ''}`}
+                  disabled={onCall}
+                  onClick={() => {
+                    setDemoId(c.id);
+                    setDemoOpen(false);
+                    playDemo(c.id);
+                  }}
+                >
+                  <Icon name="ui-player-play" size={16} />
+                  <span>
+                    <b>{c.title}</b>
+                    <small>{c.description}</small>
+                  </span>
+                </button>
               ))}
-            </select>
-            <button
-              type="button"
-              className={`icon-toggle ${speakAloud ? 'on' : ''}`}
-              onClick={() => setSpeakAloud((v) => !v)}
-              title={speakAloud ? 'Demo speech audio ON' : 'Demo speech audio MUTED'}
-            >
-              {speakAloud ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              <span>{speakAloud ? 'Audio' : 'Muted'}</span>
+              <label className="menu-check">
+                <input type="checkbox" checked={speakAloud} onChange={(e) => setSpeakAloud(e.target.checked)} /> Play call audio
+                {!manifest && <small>Recorded voices not generated yet. Calls play silently.</small>}
+              </label>
+            </div>
+          </details>
+          <span className="lang-auto" title={stt ? `Language is detected on every sentence by ${stt}` : 'Add the speech engine key to detect language automatically. The browser engine listens in Hindi and Hinglish.'}>
+            {stt ? 'Language: automatic' : 'Language: Hindi and Hinglish (browser)'}
+          </span>
+          {onCall ? (
+            <button className="danger big" onClick={stopAll}>
+              <Icon name="ui-player-stop" size={18} /> End call
             </button>
-            <button type="button" className="primary" onClick={playDemo} disabled={running !== 'none'}>
-              <Play size={14} /> Play demo call
+          ) : (
+            <button className="primary big" onClick={startMic} disabled={!speechSupported() && !stt} title={stt ? `Live call, transcribed by ${stt}` : speechSupported() ? 'Live call, transcribed by the browser' : 'Needs Chrome or Edge'}>
+              <Icon name="ui-microphone" size={18} /> Take live call
             </button>
-          </div>
-
-          <div className="ctrl-group">
-            <select aria-label="Mic language" value={micLang} onChange={(e) => setMicLang(e.target.value as SpeechLang)} disabled={running !== 'none'}>
-              <option value="hi-IN">Hindi / Hinglish</option>
-              <option value="gu-IN">Gujarati</option>
-              <option value="en-IN">English (India)</option>
-            </select>
-            <button type="button" onClick={startMic} disabled={running !== 'none' || !speechSupported()} title={speechSupported() ? 'Start live microphone' : 'Use Chrome or Edge'}>
-              <Mic size={14} /> Live mic
+          )}
+          {!onCall && state.lines.length > 0 && (
+            <button className="icon-btn" onClick={newCall} aria-label="Clear for a new call" title="Clear for a new call">
+              <Icon name="ui-phone-plus" size={18} />
             </button>
-          </div>
-
-          <div className="ctrl-group">
-            <button type="button" onClick={stopAll} disabled={running === 'none'}>
-              <Square size={13} /> Stop
-            </button>
-            <button type="button" onClick={newCall}>
-              <RotateCcw size={13} /> New call
-            </button>
-          </div>
+          )}
         </div>
       </header>
 
-      <main>
-        <Transcript lines={state.lines} interim={interim} running={running !== 'none'} onPlayDemo={playDemoById} />
-        <DispatchCard fields={state.fields} dispatch={dispatch} />
-        <div className="right">
+      <main className="desk">
+        <Transcript lines={state.lines} live={live} onPlayDemo={() => playDemo()} demoTitle={DEMO_CALLS.find((c) => c.id === demoId)!.title} />
+        <DispatchCard fields={state.fields} urgency={level} tagNo={tagNo} dispatch={dispatch} />
+        <aside className="guide">
           <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
-          <AskNextPanel ask={ask} lang={lang} />
-          <ProtocolPanel
-            state={state}
-            suggestions={suggestions}
-            library={LIBRARY}
-            lang={lang}
-            urgency={level}
-            dispatch={dispatch}
-            onEscalate={() => setFeedback('Demo only: escalation to on-call medical officer logged')}
-          />
-        </div>
+          <AskNextPanel ask={ask} />
+          <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} />
+        </aside>
       </main>
 
-      <footer>
+      <footer className="dock">
         <form
           className="command"
           onSubmit={(e) => {
@@ -269,50 +379,41 @@ export default function App() {
             setCmd('');
           }}
         >
-          <button type="button" className={`speak-btn ${cmdListening ? 'listening' : ''}`} onClick={listenCommand} disabled={cmdListening || !speechSupported()}>
-            <Mic size={14} /> {cmdListening ? 'Listening…' : 'Speak command'}
+          <button type="button" className={`talk ${cmdListening ? 'on' : ''}`} onClick={listenCommand} disabled={cmdListening || !speechSupported()} aria-label="Speak a command">
+            <Icon name="ui-microphone" size={22} />
           </button>
-          <div className="cmd-input-wrap">
-            <Terminal size={14} className="cmd-icon" />
+          <label className="cmd-field">
+            <span>Tell Saathi</span>
             <input
-              ref={cmdInputRef}
+              ref={cmdInput}
               value={cmd}
               onChange={(e) => setCmd(e.target.value)}
-              placeholder='Dictate with Wispr Flow or type: "khoon confirm", "saans nahi", "card padho", "step ho gaya"'
+              placeholder="Speak with Wispr Flow or type a command"
             />
-            <kbd title="Press / anywhere to focus">/</kbd>
-          </div>
-          <button type="submit" className="primary">
-            Run
-          </button>
-          {feedback && <span className="feedback">{feedback}</span>}
+          </label>
+          <button type="submit">Do it</button>
+          <output className="said">{feedback}</output>
         </form>
-
-        <div className="cmd-hints">
-          <span>Quick / Wispr Flow commands:</span>
-          {QUICK_COMMANDS.map((q) => (
-            <button key={q} type="button" className="chip" onClick={() => runCommand(q)}>
+        <div className="chips" aria-label="Example commands">
+          <span>Try saying</span>
+          {QUICK.map((q) => (
+            <button key={q} type="button" onClick={() => runCommand(q)}>
               {q}
             </button>
           ))}
+          <span className="hint">Press / to jump to the command bar</span>
         </div>
-
         <details className="audit">
-          <summary>
-            <span className="audit-title">
-              <ShieldCheck size={14} /> Audit log <span className="meta-pill">{state.audit.length}</span>
-            </span>
-            <span className="engine-badge">{llmMsg || 'Checking engine config…'}</span>
-          </summary>
-          <ul>
+          <summary>Record of this call ({state.audit.length} entries). {llmMsg}</summary>
+          <ol>
             {[...state.audit].reverse().map((a, i) => (
               <li key={i}>
-                <span className="time">{new Date(a.at).toLocaleTimeString()}</span>
-                <span className={`actor-pill ${a.actor}`}>{a.actor.toUpperCase()}</span>
+                <time>{new Date(a.at).toLocaleTimeString()}</time>
+                <span className={`who ${a.actor}`}>{a.actor === 'dispatcher' ? 'You' : 'Saathi'}</span>
                 <span>{a.text}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         </details>
       </footer>
     </div>

@@ -6,4 +6,6 @@ services:
     environment:
       # Optional. The app starts and works fully without it.
       - LLM_API_KEY=${LLM_API_KEY:-}
+      # Optional: real speech-to-text (ElevenLabs Scribe). Without it the browser engine is used.
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
     restart: unless-stopped

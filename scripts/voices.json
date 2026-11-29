@@ -1,0 +1,17 @@
+{
+  "model": "eleven_v3",
+  "dispatcherSettings": { "stability": 0.5, "similarity_boost": 0.8 },
+  "callerSettings": { "stability": 0.0, "similarity_boost": 0.75 },
+  "dispatcher": {
+    "role": "108 call taker. Same voice in every call. Calm, warm, female, speaks Hindi, Gujarati and Indian English.",
+    "id": "TO_BE_CAST",
+    "owner": "",
+    "name": "Call taker"
+  },
+  "callers": {
+    "hinglish-accident": { "role": "Son, early 20s, panicked, Hindi/Hinglish", "id": "TO_BE_CAST", "owner": "", "name": "Caller – accident" },
+    "gujarati-labour": { "role": "Husband, 30s, anxious, native Gujarati", "id": "TO_BE_CAST", "owner": "", "name": "Caller – labour" },
+    "noisy-cardiac": { "role": "Granddaughter, mid 20s, panicking, Hindi", "id": "TO_BE_CAST", "owner": "", "name": "Caller – collapse" },
+    "english-choking": { "role": "Restaurant manager, 40s, Indian English", "id": "TO_BE_CAST", "owner": "", "name": "Caller – choking" }
+  }
+}

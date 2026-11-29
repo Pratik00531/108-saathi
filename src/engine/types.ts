@@ -8,6 +8,7 @@ export interface TranscriptLine {
   text: string;
   lang: Lang;
   confidence: number; // 0..1 from speech recogniser (demo: scripted)
+  engine?: string; // which speech engine produced this text
 }
 
 export type FieldKey =

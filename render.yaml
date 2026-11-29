@@ -10,3 +10,5 @@ services:
         value: "3000"
       - key: LLM_API_KEY
         value: ""
+      - key: ELEVENLABS_API_KEY
+        sync: false
