@@ -33,7 +33,7 @@ Target: **2:45–2:55**. Record at 1920×1080, browser zoom 100%, Chrome.
 
 ## 2:30–2:50 · Proof and close
 - Open **Record of this call** at the bottom.
-- **Say:** "Every fact, conflict and confirmation is timestamped. 42 automated tests check the safety rules. It starts with one Docker command, and with no key it still runs on the browser's speech engine. 108 Saathi: the call taker decides, Saathi makes sure nothing they hear is lost."
+- **Say:** "Every fact, conflict and confirmation is timestamped. 45 automated tests check the safety rules. It starts with one Docker command, and with no key it still runs on the browser's speech engine. 108 Saathi: the call taker decides, Saathi makes sure nothing they hear is lost."
 
 ---
 

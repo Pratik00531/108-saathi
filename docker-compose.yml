@@ -4,8 +4,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Optional. The app starts and works fully without it.
-      - LLM_API_KEY=${LLM_API_KEY:-}
-      # Optional: real speech-to-text (ElevenLabs Scribe). Without it the browser engine is used.
+      # Optional. Without it the app uses the browser's speech engine.
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - STT_DAILY_LIMIT=${STT_DAILY_LIMIT:-500}
     restart: unless-stopped

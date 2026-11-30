@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>108 Saathi – Pitch deck</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/atkinson-hyperlegible-next/400.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/atkinson-hyperlegible-next/600.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/atkinson-hyperlegible-next/800.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans/600.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans/800.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-devanagari/400.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-devanagari/600.css" />
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-gujarati/400.css" />
+<style>
+  @page { size: 1920px 1080px; margin: 0; }
+  :root {
+    --console: #e3e7e4; --console-deep: #d3d9d5; --tag: #fff; --ink: #1c2226; --soft: #4d575c; --muted: #6e777c;
+    --rule: #c7cfcb; --signal: #c8231b; --amber: #e8a200; --green: #1f7a45; --blue: #1d4fa8; --unknown: #9aa3a8;
+    --sans: 'Atkinson Hyperlegible Next', 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif;
+    --nums: 'Noto Sans', var(--sans);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #888; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1920px; height: 1080px; background: var(--console); position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr 72px; page-break-after: always; break-after: page; }
+  .slide:last-child { page-break-after: auto; }
+  .page { padding: 78px 96px 64px; display: flex; flex-direction: column; min-width: 0; }
+  .strip { display: flex; align-items: center; justify-content: center; background: var(--unknown); color: #fff; }
+  .strip span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 800; font-size: 26px; letter-spacing: 3px; }
+  .strip.red { background: var(--signal); } .strip.amber { background: var(--amber); color: var(--ink); } .strip.green { background: var(--green); } .strip.ink { background: var(--ink); } .strip.blue { background: var(--blue); }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; color: var(--muted); padding-top: 24px; }
+  .foot b { color: var(--ink); font-weight: 600; }
+  .mark { display: inline-flex; align-items: baseline; gap: 12px; }
+  .plate { background: var(--signal); color: #fff; font-family: var(--nums); font-weight: 800; border-radius: 8px; padding: 2px 14px 4px; }
+  .word { font-weight: 800; letter-spacing: -1px; }
+  h1 { font-size: 64px; line-height: 1.08; font-weight: 800; letter-spacing: -1.2px; max-width: 30ch; }
+  h2 { font-size: 30px; font-weight: 800; margin-bottom: 14px; }
+  .kicker { font-size: 24px; color: var(--soft); margin-bottom: 18px; font-weight: 600; }
+  p, li { font-size: 25px; line-height: 1.45; }
+  .lead { font-size: 30px; line-height: 1.4; color: var(--soft); max-width: 62ch; margin-top: 22px; }
+  .num { font-family: var(--nums); font-weight: 800; }
+  ul.clean { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .sheet { background: var(--tag); border-radius: 8px; padding: 30px 34px; box-shadow: 0 1px 0 var(--rule), 0 24px 50px -34px #1c222680; }
+  .muted { color: var(--muted); }
+  .small { font-size: 20px; }
+  .cols { display: grid; gap: 40px; }
+  .shot { border-radius: 10px; overflow: hidden; box-shadow: 0 30px 70px -30px #1c2226a0, 0 0 0 1px var(--rule); background: #fff; }
+  .shot img { display: block; width: 100%; }
+
+  /* cover */
+  .cover .page { padding-left: 110px; padding-right: 70px; }
+  .cover .mark .plate { font-size: 76px; } .cover .mark .word { font-size: 104px; }
+  .cover h1 { font-size: 58px; margin-top: 40px; max-width: 26ch; }
+  .cover .lead { max-width: 52ch; }
+  .facts { display: grid; grid-template-columns: repeat(2, auto); gap: 28px 64px; justify-content: start; margin-top: 70px; font-size: 22px; color: var(--soft); }
+  .facts b { display: block; color: var(--ink); font-size: 24px; margin-top: 4px; }
+
+  /* problem */
+  .quote { font-size: 44px; line-height: 1.3; font-weight: 600; border-left: 8px solid var(--signal); padding-left: 30px; margin: 34px 0 28px; max-width: 34ch; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 36px; }
+  .stat .big { font-family: var(--nums); font-size: 76px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .stat p { font-size: 22px; color: var(--soft); margin-top: 10px; }
+
+  /* flow */
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 44px; margin-top: 30px; }
+  .step { display: grid; grid-template-columns: 54px 1fr; gap: 16px; align-items: start; }
+  .step .n { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); font-family: var(--nums); font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+  .step b { display: block; font-size: 26px; margin-bottom: 2px; }
+  .step span { font-size: 21px; color: var(--soft); line-height: 1.4; display: block; }
+
+  /* states legend */
+  .states { display: flex; gap: 26px; flex-wrap: wrap; font-size: 20px; font-weight: 600; margin-top: 18px; }
+  .states i { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; }
+  .s-heard { color: var(--green); } .s-heard i { background: var(--green); border-radius: 50%; }
+  .s-guess { color: #8a6200; } .s-guess i { border: 3px solid var(--amber); border-radius: 50%; background: linear-gradient(90deg, var(--amber) 50%, transparent 50%); }
+  .s-conf { color: #a3530a; } .s-conf i { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid #e07b12; }
+  .s-unk { color: var(--muted); } .s-unk i { border: 3px solid var(--unknown); border-radius: 50%; }
+  .s-you { color: var(--blue); } .s-you i { background: var(--blue); border-radius: 3px; }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; margin-top: 22px; background: var(--tag); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; vertical-align: top; padding: 17px 22px; font-size: 21px; line-height: 1.38; border-bottom: 1px solid #e4e8e6; }
+  th { font-size: 19px; color: var(--soft); font-weight: 600; background: #f4f6f5; border-bottom: 2px solid var(--ink); }
+  td:first-child { font-weight: 800; width: 18%; }
+  td:nth-child(2) { width: 41%; }
+  tr:last-child td { border-bottom: none; }
+
+  /* phases */
+  .phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 26px; }
+  .phase { background: var(--tag); border-radius: 8px; padding: 26px 28px; border-top: 8px solid var(--unknown); }
+  .phase.p1 { border-top-color: var(--amber); } .phase.p2 { border-top-color: var(--signal); } .phase.p3 { border-top-color: var(--green); }
+  .phase .when { font-size: 19px; color: var(--muted); font-weight: 600; }
+  .phase h3 { font-size: 27px; margin: 4px 0 12px; }
+  .phase li { font-size: 20px; line-height: 1.4; margin-left: 22px; margin-bottom: 6px; }
+
+  code { font-family: var(--nums); font-size: 0.92em; background: #f1f3f2; padding: 1px 8px; border-radius: 4px; }
+  .run { font-family: var(--nums); font-size: 24px; background: var(--ink); color: #fff; border-radius: 8px; padding: 20px 26px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Cover -->
+<section class="slide cover">
+  <div class="page" style="display:grid;grid-template-columns:1fr 760px;gap:70px;align-items:center;">
+   <div>
+    <div class="mark"><span class="plate">108</span><span class="word">Saathi</span></div>
+    <h1>A voice-first co-pilot for India's 108 emergency call takers</h1>
+    <p class="lead">It listens to a panicked caller in Hindi, Gujarati, English or a mix, fills the incident form as they speak, and helps the call taker act faster. The AI never talks to the caller and never decides alone.</p>
+    <div class="facts">
+      <div>Built by<b>Pratik Patel, Ahmedabad</b></div>
+      <div>Hackathon<b>India Runs on Voice</b></div>
+      <div>Theme<b>Healthcare access</b></div>
+      <div>Stage<b>Round 2 working prototype</b></div>
+    </div>
+   </div>
+   <div class="shot" style="transform:rotate(1.5deg)"><img src="tag-crop.png" alt="The incident tag from a live Hinglish accident call, marked Critical" /></div>
+  </div>
+  <div class="strip red"><span>Critical</span></div>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">The problem</p>
+    <h1>Every 108 call starts with a panicked voice and a blank form</h1>
+    <p class="quote">“Bhaiya jaldi aao, papa gir gaye… petrol pump ke peeche, mandir wali gali.”</p>
+    <p style="max-width:70ch">The call taker must listen, translate in their head, ask again and type, all at once. Callers switch between Hindi, Gujarati and English mid-sentence and give landmarks instead of addresses. Every repeated question costs seconds a bleeding or non-breathing patient does not have.</p>
+    <div class="stats">
+      <div class="stat"><div class="big">5,200</div><p>emergencies a day on Gujarat's 108 alone, about 5,900 during Diwali</p></div>
+      <div class="stat"><div class="big">~600</div><p>of them every day still logged as “unknown problem”</p></div>
+      <div class="stat"><div class="big">13 min</div><p>average response; about 16.5 min in rural areas and over 18.5 min in tribal areas</p></div>
+    </div>
+    <div class="foot"><span>Figures: public Gujarat 108 / EMRI GHS statements reported in 2025–26.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip red"><span>Problem</span></div>
+</section>
+
+<!-- 3 · Solution flow -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">The solution: one core flow, done by speaking</p>
+    <h1>The caller talks, the form fills itself, the call taker stays in charge</h1>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><div><b>The caller speaks</b><span>A real speech engine (ElevenLabs Scribe) transcribes each sentence and detects Hindi, Gujarati, English or a mix on its own. No language picker.</span></div></div>
+      <div class="step"><div class="n">2</div><div><b>The incident tag fills, after they finish</b><span>What happened, patients, responsive, breathing, bleeding, location, callback number. Live captions while they speak; facts only once the sentence ends.</span></div></div>
+      <div class="step"><div class="n">3</div><div><b>Every fact shows how sure it is</b><span>Heard clearly, a guess, two different answers, not said yet, or confirmed by the call taker. Each with the caller's own words.</span></div></div>
+      <div class="step"><div class="n">4</div><div><b>Urgency and the next question</b><span>Critical, Serious, Stable or Assessing, with the reason. Then the one question to ask next, in the caller's language.</span></div></div>
+      <div class="step"><div class="n">5</div><div><b>A first-aid card to read out</b><span>Picked from a fixed, sourced library once the facts behind it are confirmed. Steps appear only after the call taker confirms.</span></div></div>
+      <div class="step"><div class="n">6</div><div><b>Run by voice, hands-free</b><span>“khoon confirm”, “saans nahi”, “card padho”, “step ho gaya”, dictated with Wispr Flow or the mic.</span></div></div>
+    </div>
+    <div class="states">
+      <span class="s-heard"><i></i>Heard clearly</span><span class="s-guess"><i></i>Guess, check it</span><span class="s-conf"><i></i>Caller said two things</span><span class="s-unk"><i></i>Not said yet</span><span class="s-you"><i></i>Confirmed by you</span>
+    </div>
+    <div class="foot"><span>Why voice first: the caller can only speak, and the call taker's hands and eyes are busy. Typing is the bottleneck we remove.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip amber"><span>Solution</span></div>
+</section>
+
+<!-- 4 · Product -->
+<section class="slide">
+  <div class="page" style="padding-bottom:48px">
+    <p class="kicker">The working prototype</p>
+    <h1 style="font-size:52px;max-width:none">A Hinglish accident call, transcribed live by a real engine</h1>
+    <div class="shot" style="margin-top:26px;"><img src="accident-crop.png" alt="108 Saathi during a Hinglish accident call: incident tag filled, urgency Critical, severe bleeding card being read out" /></div>
+    <div class="foot" style="padding-top:18px"><span>Heavy bleeding drives <b>Critical</b>. The location was a guess until the call taker said “location confirm”. The bleeding card is read in the caller's language, step 1 done.</span></div>
+  </div>
+  <div class="strip red"><span>Product</span></div>
+</section>
+
+<!-- 5 · Safety -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">Safety by design</p>
+    <h1>AI selects. It never prescribes.</h1>
+    <div class="cols" style="grid-template-columns: 1.05fr 1fr; margin-top: 34px; align-items: start;">
+      <ul class="clean">
+        <li><b>Medical text is never written by AI.</b> The engine only returns a card ID; steps come word for word from a fixed library with sources and a “not clinically validated” tag.</li>
+        <li><b>Noise never becomes a fact.</b> Unclear audio is struck through and fills nothing. “Shayad” or “maybe” makes a fact only a guess.</li>
+        <li><b>Contradictions are never overwritten.</b> Both answers stay side by side and the call taker decides.</li>
+        <li><b>Missing facts never look “stable”.</b> Location is never auto-confirmed.</li>
+        <li><b>Every fact, override and step is timestamped</b> in the record of the call.</li>
+        <li><b>45 automated tests</b> check these rules, using real engine transcripts as test cases.</li>
+      </ul>
+      <div class="shot"><img src="conflict-crop.png" alt="Breathing shown as 'Caller said two things' with both answers; no first-aid card until resolved" /></div>
+    </div>
+    <div class="foot"><span>Right: the caller said “breathing”, then “not breathing”. Saathi blocks the CPR card until the call taker decides.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip ink"><span>Safety</span></div>
+</section>
+
+<!-- 6 · Users & scale -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">Who it is for, and how many</p>
+    <h1>Built for the people who answer 108</h1>
+    <div class="cols" style="grid-template-columns: repeat(3, 1fr); margin-top: 40px;">
+      <div class="sheet"><h2>Users</h2><ul class="clean"><li><b>Emergency response officers</b> (call takers) at 108 and 112 control rooms. They use it on every call.</li><li><b>Ambulance crews</b> get a clear location and a short patient summary.</li></ul></div>
+      <div class="sheet"><h2>Beneficiaries</h2><ul class="clean"><li><b>Callers and patients:</b> heard in their own language, asked fewer repeat questions, guided with first aid while help is on the way.</li><li><b>Rural and tribal callers</b>, who wait longest for an ambulance.</li></ul></div>
+      <div class="sheet"><h2>Scale</h2><ul class="clean"><li><span class="num">~5,200</span> emergencies a day in Gujarat (about 1.9 million a year).</li><li>EMRI GHS runs 108 in <span class="num">14</span> states and UTs: <span class="num">14,445</span> ambulances, <span class="num">33,000+</span> emergencies a day.</li><li>Plus other 108 operators and 112 nationally.</li></ul></div>
+    </div>
+    <p class="lead" style="margin-top:34px">Buyers: state health departments and the National Health Mission, and the operators who run 108 under public-private partnerships.</p>
+    <div class="foot"><span>First user group: call takers at Gujarat's 108 Emergency Response Centre, Ahmedabad.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip blue"><span>Users</span></div>
+</section>
+
+<!-- 7 · Dependencies -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">What it depends on</p>
+    <h1>If any tool gets costly or stops, the call still works</h1>
+    <table>
+      <thead><tr><th>Layer</th><th>What we use today</th><th>If it gets costly or stops working</th></tr></thead>
+      <tbody>
+        <tr><td>Speech to text</td><td>ElevenLabs Scribe v2 through our own server. The key never reaches the browser; per-IP and daily limits protect it.</td><td>Falls back on its own to the free browser engine. One adapter (<code>/api/transcribe</code>) lets us switch to Bhashini, Sarvam or self-hosted Whisper.</td></tr>
+        <tr><td>Understanding</td><td>Our own language rules for Roman Hinglish, Devanagari and Gujarati, including how engines mis-spell Gujarati. Runs locally, costs ₹0.</td><td>No outside dependency. An optional AI extractor could only ever fill fields, never medical text.</td></tr>
+        <tr><td>First-aid content</td><td>A fixed JSON library of 6 cards in English, Hindi and Gujarati, with sources.</td><td>Static content: no runtime cost. Clinical review and operator sign-off before any real use.</td></tr>
+        <tr><td>Call taker's voice</td><td>Wispr Flow dictation into the command bar, a mic button and the “/” shortcut.</td><td>Every action also has a button, so nothing depends on one voice tool.</td></tr>
+        <tr><td>Demo voices</td><td>ElevenLabs Eleven v3, generated once and stored in the repo.</td><td>The app needs no key to play or run them.</td></tr>
+        <tr><td>Hosting</td><td>One Docker container, no database, port 3000.</td><td>Runs on any Linux host, including on-premise inside a control room.</td></tr>
+      </tbody>
+    </table>
+    <div class="foot"><span>The safety core (fact states, conflicts, urgency, card matching, audit record) has zero paid dependencies.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip ink"><span>Dependencies</span></div>
+</section>
+
+<!-- 8 · Launch plan -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">Launch plan</p>
+    <h1>Start with one control room, prove it, then add states</h1>
+    <div class="phases">
+      <div class="phase p1"><div class="when">Months 1–2</div><h3>Shadow pilot</h3><ul><li>Clinicians and native speakers review all first-aid cards and questions.</li><li>Run silently on recorded calls with 5–10 call takers at Gujarat's 108 centre in Ahmedabad. No effect on live calls.</li><li>Grow the landmark list for each district.</li></ul></div>
+      <div class="phase p2"><div class="when">Months 3–4</div><h3>Assisted live trial</h3><ul><li>Connect the control room's call audio and send confirmed fields to their dispatch screen.</li><li>20–30 seats during peak hours: evenings, festivals.</li><li>Measure, then decide with the operator.</li></ul></div>
+      <div class="phase p3"><div class="when">Months 5–12</div><h3>More states</h3><ul><li>Add a language and landmark pack per state: Marathi, Tamil, Telugu, Kannada, Bengali.</li><li>On-premise install so health data stays in the state.</li><li>Per-seat yearly licence from emergency response budgets.</li></ul></div>
+    </div>
+    <div class="cols" style="grid-template-columns: 1fr 1fr; margin-top: 30px;">
+      <div><h2>How we reach the first users</h2><p>Through the operator and the state health department in Gujarat, with a working demo in Gujarati and Hindi, and a shadow pilot that carries no risk to live calls.</p></div>
+      <div><h2>How we will know it works</h2><p>Time from call to dispatch, repeat questions per call, share of “unknown problem” calls, share of critical calls that get first aid before arrival, and how often call takers override Saathi.</p></div>
+    </div>
+    <div class="foot"><span>First milestone: clinical sign-off on the six first-aid cards before any live caller hears them.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip green"><span>Launch</span></div>
+</section>
+
+<!-- 9 · What works today -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">Round 2 build</p>
+    <h1>What works today</h1>
+    <div class="cols" style="grid-template-columns: 1.2fr 1fr; margin-top: 30px; align-items: start;">
+      <ul class="clean">
+        <li><b>Live calls with a real speech engine</b>, language detected on every sentence, with a retry in the caller's own language when the engine is unsure.</li>
+        <li><b>Four demo calls with recorded voices:</b> Hinglish accident, Gujarati labour, a noisy collapse where breathing changes mid-call, and an English choking call.</li>
+        <li><b>Incident tag, urgency, next question and six first-aid cards</b>, all driven by confirmed facts only.</li>
+        <li><b>Hands-free control</b> with Wispr Flow, the mic or the “/” shortcut.</li>
+        <li><b>About 2,400 lines of code and 45 automated tests.</b> Starts with no keys.</li>
+      </ul>
+      <div>
+        <div class="run">git clone https://github.com/Pratik00531/108-saathi<br/>cd 108-saathi<br/>docker compose up --build<br/><span style="color:#9fb3ff">open http://localhost:3000</span></div>
+        <p class="small muted" style="margin-top:18px">Without a key, live calls use the browser's speech engine. Add <code>ELEVENLABS_API_KEY</code> to <code>.env</code> for the real engine and automatic language.</p>
+        <h2 style="margin-top:28px">Not in this round</h2>
+        <p class="small">Phone-line integration, maps and ambulance tracking, and separate tags for several patients on one call. Demo calls use synthetic data only.</p>
+      </div>
+    </div>
+    <div class="foot"><span>Voices and speech to text: ElevenLabs. Icons: Health Icons (CC0) and Tabler (MIT).</span><span class="mark"><span class="plate" style="font-size:22px;padding:0 8px">108</span><b style="font-size:22px">Saathi</b></span></div>
+  </div>
+  <div class="strip red"><span>Build</span></div>
+</section>
+
+</body>
+</html>

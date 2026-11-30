@@ -17,7 +17,8 @@ if (existsSync('.env')) {
 
 const PORT = Number(process.env.PORT || 3000);
 const DIST = join(process.cwd(), 'dist');
-const STT_KEY = process.env.ELEVENLABS_API_KEY || '';
+const rawKey = (process.env.ELEVENLABS_API_KEY || '').trim();
+const STT_KEY = rawKey.startsWith('your-') ? '' : rawKey; // a copied placeholder means no key
 const STT_MODEL = process.env.STT_MODEL || 'scribe_v2';
 const STT_URL = process.env.STT_URL || 'https://api.elevenlabs.io/v1/speech-to-text'; // override only for testing
 const MAX_AUDIO = 4 * 1024 * 1024; // 4 MB per utterance
@@ -138,7 +139,6 @@ createServer(async (req, res) => {
   if (url.pathname === '/api/config') {
     return json(res, 200, {
       stt: STT_KEY ? `ElevenLabs ${STT_MODEL}` : null,
-      llmExtractor: Boolean(process.env.LLM_API_KEY),
       message: STT_KEY ? `Speech engine: ElevenLabs ${STT_MODEL}. Facts: built-in language rules.` : 'Speech engine: browser. Facts: built-in language rules. No keys set.',
     });
   }
