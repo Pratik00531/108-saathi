@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API = 'https://api.elevenlabs.io/v1';
 const args = new Set(process.argv.slice(2));
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 
 async function loadEnvKey() {
   if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY;
@@ -107,7 +108,7 @@ for (const call of calls) {
     const rel = `${call.id}/${String(i).padStart(2, '0')}.mp3`;
     const file = join(outDir, rel);
     manifest.calls[call.id].push(rel);
-    if (!args.has('--force') && (await exists(file))) {
+    if ((only && call.id !== only) || (!args.has('--force') && (await exists(file)))) {
       prevText = line.speak;
       continue;
     }
@@ -115,6 +116,8 @@ for (const call of calls) {
       text: line.speak,
       model_id: casting.model,
       voice_settings: line.speaker === 'dispatcher' ? casting.dispatcherSettings : casting.callerSettings,
+      // Tell the model the language so Gujarati is pronounced as Gujarati, not read with a Hindi accent.
+      ...(line.lang === 'gu' ? { language_code: 'gu' } : line.lang === 'en' ? { language_code: 'en' } : line.lang === 'hi' ? { language_code: 'hi' } : {}),
       ...(casting.model === 'eleven_v3' ? {} : { previous_text: prevText || undefined }),
     };
     const res = await api(`/text-to-speech/${voice.id}?output_format=mp3_44100_128`, { method: 'POST', body: JSON.stringify(body) });

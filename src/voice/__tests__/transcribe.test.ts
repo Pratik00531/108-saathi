@@ -7,5 +7,8 @@ describe('automatic language per sentence', () => {
     expect(toLang('hin', 'सर से बहुत खून निकल रहा है')).toBe('hi');
     expect(toLang('guj', 'મારી પત્નીને દુખાવો શરૂ થયો છે')).toBe('gu');
     expect(toLang('hin', 'मेरे papa को chest pain हो रहा है')).toBe('mix');
+    // Gujarati that the engine wrote in Devanagari or Roman
+    expect(toLang('mar', 'हाँ, ते भान मा छे, वात करे छे')).toBe('gu');
+    expect(toLang('eng', 'Shwaas le chhe pan dukhavo bau chhe')).toBe('gu');
   });
 });

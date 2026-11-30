@@ -13,7 +13,7 @@ export interface Rule {
   negValue?: string;
 }
 
-const NEG = /^.{0,22}?(nahi|nahin|nai|nathi|not|no\b|नहीं|नही|નથી|ના(?=\s|$))/i;
+const NEG = /^.{0,22}?(nahi|nahin|nai|nathi|not|no\b|नहीं|नही|नथी|नती|નથી|ના(?=\s|$))/i;
 
 /** A "not" only counts if it is in the same clause: "bleeding ho rahi hai, saans bhi nahi" is not "no bleeding". */
 const CLAUSE_END = /[,.!?;\u0964]|\s(aur|and|but|lekin|par|और|लेकिन|पर|પણ|અને)\s/i;
@@ -33,23 +33,24 @@ const r = (field: FieldKey, re: RegExp, value: string, certainty: 'heard' | 'gue
 
 export const RULES: Rule[] = [
   // ---------- breathing (explicit negatives first) ----------
-  r('breathing', /(saans|saas|sans)\s*(bhi\s*)?(nahi|nahin|nai|band|ruk)|not breathing|no breathing|सांस\s*(भी\s*)?(नहीं|नही|बंद|रुक)|श्वास\s*(नहीं|बंद)|શ્વાસ\s*(નથી|બંધ)|શ્વાસ\s*લેતા\s*નથી/i, 'no'),
-  r('breathing', /(saans|saas|sans)\s*(le|aa)\s*(pa\s*)?(rahe|raha|rahi)|is breathing|breathing (fine|ok)|सांस\s*ले\s*(पा\s*)?(रहे|रहा|रही)|શ્વાસ\s*લે/i, 'yes'),
+  r('breathing', /(saans|saas|sans)\s*(bhi\s*)?(nahi|nahin|nai|band|ruk)|not breathing|no breathing|सांस\s*(भी\s*)?(नहीं|नही|बंद|रुक)|श्वास\s*(नहीं|बंद|नथी|लेता\s*नथी)|\b(shwaas|shwas)\s*(nathi|bandh)\b|શ્વાસ\s*(નથી|બંધ)|શ્વાસ\s*લેતા\s*નથી/i, 'no'),
+  r('breathing', /(saans|saas|sans)\s*(le|aa)\s*(pa\s*)?(rahe|raha|rahi)|is breathing|breathing (fine|ok)|सांस\s*ले\s*(पा\s*)?(रहे|रहा|रही)|श्वास\s*ले\s*छे|\b(shwaas|shwas|swas|saans|sans)\s*le\s*(chhe|che)\b|શ્વાસ\s*લે/i, 'yes'),
   r('breathing', /(saans|saas)\s*(lene\s*me|mein)\s*(taklif|dikkat)|breathless|can'?t breathe|cannot breathe|struggling to breathe|सांस\s*लेने\s*में\s*(तकलीफ|दिक्कत|परेशानी)|सांस\s*फूल|हांफ|શ્વાસ\s*ચડ|શ્વાસ\s*લેવામાં\s*તકલીફ/i, 'difficult'),
 
   // ---------- consciousness ----------
-  r('conscious', /behosh|be-hosh|unconscious|not responding|bol\s*(nahi|nahin|nai)\s*(rahe|raha|rahi)|kuch\s*bol\s*nahi|aankh\s*(nahi|nahin)\s*khol|not waking|won'?t wake|not moving|uth\s*(nahi|nahin)|jaag\s*(nahi|nahin)|hil\s*(nahi|nahin)|बेहोश|बोल\s*(भी\s*)?नहीं|होश\s*में\s*नहीं|आंख\s*(भी\s*)?नहीं\s*खोल|जवाब\s*(भी\s*)?नहीं|(उठ|जाग|हिल)(\s*(भी|जाग|उठ))*\s*नहीं|કંઈ\s*બોલતા\s*નથી|ઉઠતા\s*નથી|બેભાન|બોલતા\s*નથી|જવાબ\s*નથી/i, 'no'),
-  r('conscious', /hosh\s*me|(?<!main\s(?:\S+\s){0,3})(bol|baat\s*kar)\s*(rahe|raha|rahi)(?!\s*(hoon|hu|hun)\b)|aankh\s*khol\s*(rahe|raha|rahi|li)|is conscious|he is awake|she is awake|is talking|होश\s*में(?!\s*नहीं)|(?<!मैं\s+(?:\S+\s+){0,3})(बोल|बात\s*कर)\s*(रहे|रहा|रही)(?!\s*हूं)|आंख\s*खोल\s*(रहे|रहा|रही|ली)|ભાનમાં|બોલે\s*છે|વાત\s*કરે/i, 'yes'),
+  r('conscious', /behosh|be-hosh|unconscious|not responding|bol\s*(nahi|nahin|nai)\s*(rahe|raha|rahi)|kuch\s*bol\s*nahi|aankh\s*(nahi|nahin)\s*khol|not waking|won'?t wake|not moving|uth\s*(nahi|nahin)|jaag\s*(nahi|nahin)|hil\s*(nahi|nahin)|बेहोश|बोल\s*(भी\s*)?नहीं|होश\s*में\s*नहीं|आंख\s*(भी\s*)?नहीं\s*खोल|जवाब\s*(भी\s*)?नहीं|(उठ|जाग|हिल)(\s*(भी|जाग|उठ))*\s*नहीं|કંઈ\s*બોલતા\s*નથી|ઉઠતા\s*નથી|बेभान|भान\s*मा(ं)?\s*नथी|\bbebhan\b|બેભાન|બોલતા\s*નથી|જવાબ\s*નથી/i, 'no'),
+  r('conscious', /hosh\s*me|(?<!main\s(?:\S+\s){0,3})(bol|baat\s*kar)\s*(rahe|raha|rahi)(?!\s*(hoon|hu|hun)\b)|aankh\s*khol\s*(rahe|raha|rahi|li)|is conscious|he is awake|she is awake|is talking|होश\s*में(?!\s*नहीं)|(?<!मैं\s+(?:\S+\s+){0,3})(बोल|बात\s*कर)\s*(रहे|रहा|रही)(?!\s*हूं)|आंख\s*खोल\s*(रहे|रहा|रही|ली)|ભાનમાં|બોલે\s*છે|વાત\s*કરે|भान\s*मा(ं)?\s*(छे|छ)|भानमा|वात\s*करे|bhan\s*ma\s*chhe|vaat\s*kare/i, 'yes'),
 
   // ---------- bleeding ----------
-  r('bleeding', /(bahut|bohot|bahot|zyada|jyada|a lot of|lots of)\s*(khoon|khun|blood|bleeding)|(बहुत|ज्यादा|काफी)\s*(ब्लीडिंग|bleeding|blood)|khoon\s*ruk\s*(nahi|nahin)|heavy bleeding|bleeding a lot|(बहुत|ज्यादा|काफी)\s*खून|खून\s*(रुक|बंद\s*हो)\s*नहीं|ખૂબ\s*લોહી|બહુ\s*લોહી|લોહી\s*બંધ\s*નથી/i, 'heavy'),
-  r('bleeding', /khoon|khun|bleeding|blood|खून|रक्त|ब्लड|લોહી/i, 'yes', 'heard', 'no'),
+  r('bleeding', /(bahut|bohot|bahot|zyada|jyada|a lot of|lots of)\s*(khoon|khun|blood|bleeding)|(बहुत|ज्यादा|काफी)\s*(ब्लीडिंग|bleeding|blood)|khoon\s*ruk\s*(nahi|nahin)|heavy bleeding|bleeding a lot|(बहुत|ज्यादा|काफी)\s*खून|खून\s*(रुक|बंद\s*हो)\s*नहीं|ખૂબ\s*લોહી|ખૂબ\s*લોઈ|બહુ\s*લોહી|લોહી\s*બંધ\s*નથી/i, 'heavy'),
+  r('bleeding', /(લોઈ|લોહી)\s*નથી|(लोही|लोई|लोइ|\blohi|\bloi)\s*(न\s*)?(नथी|नती|थी|nathi)|लोइन\s*(थी|ती)|लोइनती|लोईनथी/i, 'no'),
+  r('bleeding', /khoon|khun|bleeding|blood|खून|रक्त|ब्लड|લોહી|લોઈ|लोही|लोई|\blohi\b/i, 'yes', 'heard', 'no'),
 
   // ---------- incident type ----------
   r('incident', /accident|takkar|takar|ठोकर|टक्कर|एक्सीडेंट|दुर्घटना|बाइक\s*से\s*गिर|गाडी\s*ने\s*(मार|ठोक)|અકસ્માત|એક્સિડન્ટ|bike\s*se\s*gir|gaadi\s*ne\s*maar/i, 'accident'),
   r('incident', /heart\s*attack|chest\s*pain|seen[ae]\s*(me|mein)\s*dard|dil\s*ka\s*daura|सीने\s*में\s*दर्द|छाती\s*में\s*दर्द|दिल\s*का\s*दौरा|हार्ट\s*अटैक|છાતીમાં\s*દુખ|હાર્ટ\s*એટેક/i, 'cardiac'),
   r('incident', /gale\s*(me|mein)\s*(atak|fas)|choking|choke|गले\s*में\s*(अटक|फंस)|दम\s*घुट|ગળામાં\s*(અટક|ફસા)/i, 'choking'),
-  r('incident', /delivery|prasav|labou?r\s*pain|pregnant|garbh|dard\s*shuru|पानी\s*की\s*थैली|प्रसव|गर्भवती|डिलीवरी|डिलिवरी|प्रेग्नेंट|दर्द\s*शुरू|ડિલિવરી|પ્રસૂતિ|સગર્ભા|પ્રેગ્નન્ટ/i, 'labour'),
+  r('incident', /delivery|prasav|labou?r\s*pain|pregnant|garbh|dard\s*shuru|पानी\s*की\s*थैली|प्रसव|गर्भवती|डिलीवरी|डिलिवरी|सुवावड|प्रेग्नेंट|दर्द\s*शुरू|ડિલિવરી|પ્રસૂતિ|સગર્ભા|પ્રેગ્નન્ટ/i, 'labour'),
   r('incident', /jal\s*(gaya|gayi|gaye)|aag|burn|झुलस|जल\s*गय|आग\s*लग|દાઝ|આગ/i, 'burn'),
   r('incident', /gir\s*(gaye|gaya|gayi|pade|padi)|fell\s*down|fallen|गिर\s*(गए|गया|गई|पडे|पडी)|પડી\s*ગ(યા|યો|ઈ)/i, 'fall'),
 

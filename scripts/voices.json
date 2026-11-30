@@ -1,17 +1,44 @@
 {
   "model": "eleven_v3",
-  "dispatcherSettings": { "stability": 0.5, "similarity_boost": 0.8 },
-  "callerSettings": { "stability": 0.0, "similarity_boost": 0.75 },
+  "dispatcherSettings": {
+    "stability": 0.5,
+    "similarity_boost": 0.8
+  },
+  "callerSettings": {
+    "stability": 0.0,
+    "similarity_boost": 0.75
+  },
   "dispatcher": {
     "role": "108 call taker. Same voice in every call. Calm, warm, female, speaks Hindi, Gujarati and Indian English.",
-    "id": "TO_BE_CAST",
+    "id": "EXAVITQu4vr4xnSDxMaL",
     "owner": "",
-    "name": "Call taker"
+    "name": "Sarah (call taker)"
   },
   "callers": {
-    "hinglish-accident": { "role": "Son, early 20s, panicked, Hindi/Hinglish", "id": "TO_BE_CAST", "owner": "", "name": "Caller – accident" },
-    "gujarati-labour": { "role": "Husband, 30s, anxious, native Gujarati", "id": "TO_BE_CAST", "owner": "", "name": "Caller – labour" },
-    "noisy-cardiac": { "role": "Granddaughter, mid 20s, panicking, Hindi", "id": "TO_BE_CAST", "owner": "", "name": "Caller – collapse" },
-    "english-choking": { "role": "Restaurant manager, 40s, Indian English", "id": "TO_BE_CAST", "owner": "", "name": "Caller – choking" }
-  }
+    "hinglish-accident": {
+      "role": "Son, early 20s, panicked, Hindi/Hinglish",
+      "id": "TX3LPaxmHKxFdv7VOQHJ",
+      "owner": "",
+      "name": "Liam (son, accident)"
+    },
+    "gujarati-labour": {
+      "role": "Husband, 30s, anxious, native Gujarati",
+      "id": "cjVigY5qzO86Huf0OWal",
+      "owner": "",
+      "name": "Eric (husband, labour)"
+    },
+    "noisy-cardiac": {
+      "role": "Granddaughter, mid 20s, panicking, Hindi",
+      "id": "cgSgspJ2msm6clMCkdW9",
+      "owner": "",
+      "name": "Jessica (granddaughter, collapse)"
+    },
+    "english-choking": {
+      "role": "Restaurant manager, 40s, Indian English",
+      "id": "nPczCjzI2devNBz1zQrb",
+      "owner": "",
+      "name": "Brian (restaurant manager, choking)"
+    }
+  },
+  "note": "Free plan: ElevenLabs default (premade) voices only. Library voices need a paid plan."
 }

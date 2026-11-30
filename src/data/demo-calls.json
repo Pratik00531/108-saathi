@@ -102,7 +102,7 @@
         "lang": "gu",
         "confidence": 1,
         "text": "108, શું ઇમરજન્સી છે?",
-        "speak": "એકસો આઠ, શું ઇમરજન્સી છે?"
+        "speak": "એક સો આઠ, શું ઇમરજન્સી છે?"
       },
       {
         "t": 3,
@@ -143,6 +143,14 @@
         "confidence": 0.88,
         "text": "શ્વાસ લે છે, પણ દુખાવો બહુ છે",
         "speak": "[worried] શ્વાસ લે છે, પણ દુખાવો બહુ છે."
+      },
+      {
+        "t": 21,
+        "speaker": "dispatcher",
+        "lang": "gu",
+        "confidence": 1,
+        "text": "લોહી દેખાય છે?",
+        "speak": "લોહી દેખાય છે?"
       },
       {
         "t": 23,
@@ -201,6 +209,14 @@
         "confidence": 0.8,
         "text": "Bapunagar, char rasta ke paas, Shiv society",
         "speak": "बापूनगर, चार रस्ता के पास, शिव सोसाइटी।"
+      },
+      {
+        "t": 17,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Kya woh saans le rahe hain?",
+        "speak": "क्या वो साँस ले रहे हैं?"
       },
       {
         "t": 19,

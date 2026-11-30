@@ -1,6 +1,27 @@
 {
-  "generatedWith": "team recordings",
-  "voices": {},
+  "generatedWith": "ElevenLabs eleven_v3",
+  "voices": {
+    "EXAVITQu4vr4xnSDxMaL": {
+      "name": "Sarah (call taker)",
+      "role": "call taker (all calls)"
+    },
+    "TX3LPaxmHKxFdv7VOQHJ": {
+      "name": "Liam (son, accident)",
+      "role": "caller in hinglish-accident"
+    },
+    "cjVigY5qzO86Huf0OWal": {
+      "name": "Eric (husband, labour)",
+      "role": "caller in gujarati-labour"
+    },
+    "cgSgspJ2msm6clMCkdW9": {
+      "name": "Jessica (granddaughter, collapse)",
+      "role": "caller in noisy-cardiac"
+    },
+    "nPczCjzI2devNBz1zQrb": {
+      "name": "Brian (restaurant manager, choking)",
+      "role": "caller in english-choking"
+    }
+  },
   "calls": {
     "hinglish-accident": [
       "hinglish-accident/00.mp3",
@@ -21,7 +42,8 @@
       "gujarati-labour/03.mp3",
       "gujarati-labour/04.mp3",
       "gujarati-labour/05.mp3",
-      "gujarati-labour/06.mp3"
+      "gujarati-labour/06.mp3",
+      "gujarati-labour/07.mp3"
     ],
     "noisy-cardiac": [
       "noisy-cardiac/00.mp3",
@@ -30,7 +52,18 @@
       "noisy-cardiac/03.mp3",
       "noisy-cardiac/04.mp3",
       "noisy-cardiac/05.mp3",
-      "noisy-cardiac/06.mp3"
+      "noisy-cardiac/06.mp3",
+      "noisy-cardiac/07.mp3"
+    ],
+    "english-choking": [
+      "english-choking/00.mp3",
+      "english-choking/01.mp3",
+      "english-choking/02.mp3",
+      "english-choking/03.mp3",
+      "english-choking/04.mp3",
+      "english-choking/05.mp3",
+      "english-choking/06.mp3",
+      "english-choking/07.mp3"
     ]
   }
 }

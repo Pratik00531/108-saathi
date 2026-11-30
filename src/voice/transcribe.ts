@@ -15,6 +15,9 @@ export interface EngineResult {
 /** Romanised Hindi words that tell Hinglish apart from English when both use Latin letters. */
 const HINGLISH = /\b(hai|hain|nahi|nahin|kya|mera|meri|mere|aap|bhaiya|jaldi|raha|rahe|rahi|gaya|gaye|ho|ko|ki|ka|ke|mein|se|saans|khoon|behosh|wala|wali|abhi|kahan|haan)\b/gi;
 
+/** Gujarati words that engines often write in Devanagari or Roman when the accent sounds Hindi. */
+const GUJARATI_WORDS = /(^|\s)(छे|छो|छीए|छिये|नथी|अमे|तमे|शुं|मारी|मारा|पासे|भानमा|लोई)(?=[\s.,!?।]|$)|\b(chhe|chhiye|nathi|ame|tame|shu|pase)\b/gi;
+
 /** Decides the line's language from the engine's code and the text it returned. */
 export function toLang(code: string, text: string): Lang {
   const hasDeva = /[\u0900-\u097F]/.test(text);
@@ -22,6 +25,8 @@ export function toLang(code: string, text: string): Lang {
   const latinWords = text.match(/[a-z]{2,}/gi) || [];
   const hindiInLatin = (text.match(HINGLISH) || []).length;
   if (hasGuj) return latinWords.length ? 'mix' : 'gu';
+  const gujWords = (text.match(GUJARATI_WORDS) || []).length;
+  if (gujWords >= 1 && (hasDeva || latinWords.length) && gujWords / Math.max(text.split(/\s+/).length, 1) >= 0.15) return 'gu';
   if (hasDeva) return latinWords.length ? 'mix' : 'hi';
   if (latinWords.length && hindiInLatin / latinWords.length >= 0.2) return 'mix';
   if (/^gu/.test(code)) return 'gu';

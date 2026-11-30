@@ -5,6 +5,40 @@ import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type TranscriptLine
  * Normalises speech-to-text output so one rule set covers every engine:
  * NFC, chandrabindu → anusvara, nukta removed, Devanagari/Gujarati digits → ASCII, danda → full stop.
  */
+const NUMBER_WORDS: Record<string, string> = {
+  zero: '0', oh: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9',
+  शून्य: '0', जीरो: '0', ज़ीरो: '0', एक: '1', दो: '2', तीन: '3', चार: '4', पांच: '5', पाँच: '5', छह: '6', छः: '6', छे: '6', सात: '7', आठ: '8', नौ: '9',
+  શૂન્ય: '0', એક: '1', બે: '2', ત્રણ: '3', ચાર: '4', પાંચ: '5', છ: '6', સાત: '7', આઠ: '8', નવ: '9',
+};
+
+/** Phone numbers read out as words ("nau aath saat…", "nine eight two…") become digits. Needs 6+ in a row. */
+function spokenDigits(text: string): string {
+  const tokens = text.split(/(\s+|[,.।])/);
+  const isNum = (t: string) => NUMBER_WORDS[t.toLowerCase()] !== undefined || /^\d+$/.test(t);
+  let out = '';
+  let i = 0;
+  while (i < tokens.length) {
+    let j = i;
+    let digits = '';
+    let count = 0;
+    while (j < tokens.length && (isNum(tokens[j]) || /^(\s+|[,.।])$/.test(tokens[j]) || tokens[j] === '')) {
+      if (isNum(tokens[j])) {
+        digits += NUMBER_WORDS[tokens[j].toLowerCase()] ?? tokens[j];
+        count++;
+      }
+      j++;
+    }
+    if (count >= 6 && digits.length >= 10) {
+      out += digits + ' ';
+      i = j;
+    } else {
+      out += tokens[i];
+      i++;
+    }
+  }
+  return out;
+}
+
 export function normalise(text: string): string {
   return text
     .normalize('NFC')
@@ -16,7 +50,8 @@ export function normalise(text: string): string {
     .replace(/\u095E/g, '\u092B')
     .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x966))
     .replace(/[\u0AE6-\u0AEF]/g, (d) => String(d.charCodeAt(0) - 0xae6))
-    .replace(/\u0964/g, '.');
+    .replace(/\u0964/g, '.')
+    .replace(/^.*$/s, (t) => spokenDigits(t));
 }
 
 export function isUnclear(line: TranscriptLine): boolean {
@@ -38,7 +73,7 @@ export function levenshtein(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
-const AREA_STOP = new Set(['mein', 'main', 'me', 'in', 'માં']);
+const AREA_STOP = new Set(['mein', 'main', 'me', 'in', 'માં', 'में', 'मे']);
 
 /** Returns area names the caller may have meant (exact, alias, or close spelling). */
 export function matchAreas(text: string): string[] {
@@ -66,7 +101,7 @@ export function extractLandmarks(text: string): string[] {
       .trim()
       .split(/\s+/)
       .filter((w) => matchAreas(w).length === 0 && !AREA_STOP.has(w.toLowerCase()) && !/છીએ|છે$/.test(w));
-    if (words.length) out.push(words.slice(0, 6).join(' '));
+    if (words.length) out.push(words.slice(0, 8).join(' '));
   }
   return out;
 }

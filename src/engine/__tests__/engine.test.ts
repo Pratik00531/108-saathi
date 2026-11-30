@@ -240,4 +240,36 @@ describe('speech-engine output quirks', () => {
     expect(feed('khoon nikal raha hai, saans nahi le rahe').fields.bleeding.value).toBe('yes');
     expect(feed('ek saans le pa raha hai').fields.breathing.value).toBe('yes');
   });
+
+  it('Gujarati speech written by the engine in Devanagari or Roman (real Scribe output)', () => {
+    const s = feed(
+      'Hello મારી પત્નીને delivery નો દુખાવો શરૂ થયો છે.',
+      'हमें Nikol में चाहिए। गायत्री मंदिर पास है।',
+      'हाँ, ते भान मा छे, वात करे छे',
+      'Shwaas le chhe pan dukhavo bau chhe',
+      'ना लोइनती',
+    );
+    expect(s.fields.incident.value).toBe('labour');
+    expect(s.fields.conscious.value).toBe('yes');
+    expect(s.fields.breathing.value).toBe('yes');
+    expect(s.fields.bleeding.value).toBe('no');
+    expect(s.fields.location.value).toContain('Nikol');
+    expect(computeUrgency(s.fields).level).toBe('SERIOUS');
+    expect(feed('अमे Nikol मा छिये, Gayatri मंदिर पासे। ना लोई नथी।').fields.bleeding.value).toBe('no');
+  });
+
+  it('phone numbers read out as words, as the engine writes them', () => {
+    expect(feed('मेरा number है नौ आठ सात छह पांच चार तीन दो एक zero.').fields.callback.value).toBe('9876543210');
+    expect(feed('My number is nine eight two four zero one two three four five').fields.callback.value).toBe('9824012345');
+    expect(feed('ek aadmi aur do log').fields.callback.value).toBeNull();
+  });
+
+  it('more real engine output: spaced Gujarati negation and full landmark', () => {
+    expect(feed('ना लोइन थी').fields.bleeding.value).toBe('no');
+    expect(feed('ના લોઈ નથી').fields.bleeding.value).toBe('no');
+    expect(feed('Saans le chhe pan dukhavo bau chhe').fields.breathing.value).toBe('yes');
+    const loc = feed('Naroda में petrol pump के पीछे राम मंदिर वाली गली').fields.location.value!;
+    expect(loc).toContain('Naroda');
+    expect(loc).toContain('राम मंदिर वाली गली');
+  });
 });
