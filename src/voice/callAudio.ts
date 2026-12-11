@@ -134,3 +134,29 @@ export class CallAudio {
 }
 
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const TTS_LANG: Record<string, string> = { hi: 'hi-IN', gu: 'gu-IN', en: 'en-IN', mix: 'hi-IN' };
+
+/** Speaks a demo line with the browser voice when no recording exists. Never blocks longer than the caption time + 6 s. */
+export function speakWithBrowser(line: { speak?: string; text: string; lang: string; speaker: string }, captionSec: number): Promise<void> {
+  const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return wait(captionSec * 1000).then(() => undefined);
+  const text = (line.speak || line.text).replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return wait(captionSec * 1000).then(() => undefined);
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = TTS_LANG[line.lang] ?? 'hi-IN';
+    u.rate = line.speaker === 'caller' ? 1.08 : 0.98;
+    u.pitch = line.speaker === 'caller' ? 1.1 : 0.95;
+    u.onend = done;
+    u.onerror = done;
+    window.setTimeout(done, (captionSec + 6) * 1000);
+    synth.speak(u);
+  });
+}

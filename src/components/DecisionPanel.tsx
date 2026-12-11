@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CaseAction, CaseState } from '../engine/caseState';
-import type { AskNext } from '../engine/decisions';
+import type { AskNext, Escalation } from '../engine/decisions';
 import type { ProtocolCard, Urgency, UrgencyResult } from '../engine/types';
 import { Icon } from './Icon';
 import { FIELD_LABELS, PROTOCOL_ICON, URGENCY_TEXT } from './labels';
@@ -56,26 +56,59 @@ interface ProtocolProps {
   lang: 'hi' | 'gu' | 'en';
   urgency: Urgency;
   dispatch: (a: CaseAction) => void;
+  escalation?: Escalation | null;
 }
 
-export function ProtocolPanel({ state, suggestions, library, lang, urgency, dispatch }: ProtocolProps) {
+export function ProtocolPanel({ state, suggestions, library, lang, urgency, dispatch, escalation }: ProtocolProps) {
   const [showEn, setShowEn] = useState(false);
+  const [doctorNote, setDoctorNote] = useState(false);
   const active = state.activeProtocol ? library.find((c) => c.id === state.activeProtocol!.id) : null;
   const top = suggestions[0];
   const changed = active && top && top.id !== active.id;
   const stillValid = active && suggestions.some((c) => c.id === active.id);
   const hasConflict = Object.values(state.fields).some((f) => f.status === 'conflict');
   const l = showEn ? 'en' : lang;
+  const worse = Boolean(changed && active && top.priority < active.priority);
+  const nextStep = active ? active.steps[l].findIndex((_, i) => !state.activeProtocol!.ticked.includes(i)) : -1;
 
   return (
     <section className="sheet">
       <h2 className="col-title">First aid to read out</h2>
 
+      {escalation && (
+        <div className="alert worse escalate" role="alert">
+          <Icon name="ui-alert-triangle" size={22} />
+          <div>
+            <p>
+              Caller said: <q>{escalation.snippet}</q> — if true, first aid changes to <b>{escalation.card.title.en}</b>.
+            </p>
+            <p className="esc-ask">Ask now: {escalation.question}</p>
+            <div className="offer-actions">
+              <button
+                className="primary"
+                onClick={() => {
+                  dispatch({ type: 'CONFIRM_FIELD', field: escalation.field, value: escalation.heard });
+                  dispatch({ type: 'CONFIRM_PROTOCOL', id: escalation.card.id });
+                }}
+              >
+                Confirmed: {FIELD_LABELS[escalation.field].toLowerCase()} = {escalation.heard} → start {escalation.card.title.en.split(' –')[0]}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {changed && (
-        <div className="alert" role="alert">
+        <div className={`alert ${worse ? 'worse' : ''}`} role="alert">
           <Icon name="ui-alert-triangle" size={20} />
-          <span>The facts changed. {top.title.en} fits better now.</span>
-          <button onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>Switch card</button>
+          <span>
+            {worse ? 'Patient got worse. ' : 'The facts changed. '}
+            {top.title.en} {worse ? 'comes first now.' : 'fits better now.'}
+          </span>
+          <button className={worse ? 'primary' : ''} onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>
+            Switch to {top.title.en.split(' –')[0]}
+          </button>
+          <span className="fine">or say "card badlo"</span>
         </div>
       )}
       {active && !stillValid && !changed && (
@@ -110,7 +143,8 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
           ) : (
             <>
               <p>No checked card fits these facts. Follow the standard procedure.</p>
-              <button onClick={() => alert('Demo only: this would connect the on-call doctor.')}>Call on-call doctor</button>
+              <button onClick={() => setDoctorNote(true)}>Call on-call doctor</button>
+              {doctorNote && <p className="fine" role="status">Demo only: this would connect the on-call doctor. No real call is made.</p>}
             </>
           )}
         </div>
@@ -130,6 +164,25 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
               {showEn ? 'Caller language' : 'Show in English'}
             </button>
           </div>
+          {nextStep >= 0 ? (
+            <div className="read-now" aria-live="assertive">
+              <p className="read-label">Say to the caller now · step {nextStep + 1} of {active.steps[l].length}</p>
+              <p className="read-text">{active.steps[l][nextStep]}</p>
+              {l !== 'en' && <p className="read-en">{active.steps.en[nextStep]}</p>}
+              <button className="primary" onClick={() => dispatch({ type: 'TICK_STEP', index: nextStep })}>
+                Done, next step
+              </button>
+              <span className="fine"> or say "step ho gaya"</span>
+            </div>
+          ) : (
+            active.recheck && (
+              <div className="read-now recheck" aria-live="assertive">
+                <p className="read-label">All steps read. Ask again to catch any change</p>
+                <p className="read-text">{active.recheck[l]}</p>
+                {l !== 'en' && <p className="read-en">{active.recheck.en}</p>}
+              </div>
+            )
+          )}
           <ol className="steps">
             {active.steps[l].map((s, i) => {
               const done = state.activeProtocol!.ticked.includes(i);

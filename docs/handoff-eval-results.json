@@ -1,0 +1,84 @@
+{
+  "summary": {
+    "generatedAt": "2026-12-11T12:42:09.242Z",
+    "dataType": "synthetic transcripts + scripted human actions (NOT real calls)",
+    "cases": 4,
+    "locationPictureCorrect": 4,
+    "wrongAutoPins": 0,
+    "saathi_casesEndingWithCrewOnOldPin": 0,
+    "manualRelayModel_casesEndingWithCrewOnOldPin": 1,
+    "saathi_silentStaleSteps": 0,
+    "manualRelayModel_silentStaleSteps": 3,
+    "note": "correctionToAckSec depends on scripted reconnect/tap times and is reported for transparency only, not as a performance claim."
+  },
+  "results": [
+    {
+      "id": "A-caller-not-incident",
+      "title": "Caller is in Maninagar, accident is in Isanpur",
+      "locationCorrect": true,
+      "wrongAutoPin": false,
+      "saathi": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0,
+        "correctionToAckSec": null,
+        "staleVisibleToDispatcher": false
+      },
+      "manualRelayModel": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0
+      },
+      "codeLatencyMs": 37
+    },
+    {
+      "id": "B-ambiguous-landmark",
+      "title": "Landmark without area, then two areas — must not auto-pin",
+      "locationCorrect": true,
+      "wrongAutoPin": false,
+      "saathi": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0,
+        "correctionToAckSec": null,
+        "staleVisibleToDispatcher": false
+      },
+      "manualRelayModel": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0
+      },
+      "codeLatencyMs": 7.56
+    },
+    {
+      "id": "C-correction-after-dispatch",
+      "title": "Correction after dispatch, crew online",
+      "locationCorrect": true,
+      "wrongAutoPin": false,
+      "saathi": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0,
+        "correctionToAckSec": 20,
+        "staleVisibleToDispatcher": false
+      },
+      "manualRelayModel": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0
+      },
+      "codeLatencyMs": 15.06
+    },
+    {
+      "id": "D-crew-offline-reconnect",
+      "title": "Correction while crew tablet is offline, then reconnect",
+      "locationCorrect": true,
+      "wrongAutoPin": false,
+      "saathi": {
+        "endsWithCrewOnOldPin": false,
+        "silentStaleSteps": 0,
+        "correctionToAckSec": 50,
+        "staleVisibleToDispatcher": true
+      },
+      "manualRelayModel": {
+        "endsWithCrewOnOldPin": true,
+        "silentStaleSteps": 3
+      },
+      "codeLatencyMs": 25.25
+    }
+  ]
+}

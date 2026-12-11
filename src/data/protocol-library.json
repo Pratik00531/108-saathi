@@ -2,8 +2,16 @@
   {
     "id": "not-breathing-cpr",
     "priority": 1,
-    "title": { "en": "Not breathing – hands-only CPR", "hi": "Saans nahi – haath se CPR", "gu": "શ્વાસ નથી – હાથથી CPR" },
-    "requiredTriggers": { "breathing": ["no"] },
+    "title": {
+      "en": "Not breathing – hands-only CPR",
+      "hi": "Saans nahi – haath se CPR",
+      "gu": "શ્વાસ નથી – હાથથી CPR"
+    },
+    "requiredTriggers": {
+      "breathing": [
+        "no"
+      ]
+    },
     "steps": {
       "en": [
         "Lay the person flat on their back on a firm floor.",
@@ -25,19 +33,41 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT stop to check for a pulse.", "Do NOT give water or anything by mouth."],
-      "hi": ["Nabz dekhne ke liye mat rukiye.", "Muh mein paani ya kuch bhi mat dijiye."],
-      "gu": ["નાડી તપાસવા માટે અટકશો નહીં.", "મોઢામાં પાણી કે કંઈ પણ આપશો નહીં."]
+      "en": [
+        "Do NOT stop to check for a pulse.",
+        "Do NOT give water or anything by mouth."
+      ],
+      "hi": [
+        "Nabz dekhne ke liye mat rukiye.",
+        "Muh mein paani ya kuch bhi mat dijiye."
+      ],
+      "gu": [
+        "નાડી તપાસવા માટે અટકશો નહીં.",
+        "મોઢામાં પાણી કે કંઈ પણ આપશો નહીં."
+      ]
     },
     "source": "Dispatcher-assisted hands-only CPR guidance (e.g. AHA guidelines); Indian First Aid Manual (IRCS & St John Ambulance India)",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Is the person breathing now? Is the chest moving?",
+      "hi": "Kya ab woh saans le rahe hain? Chhati hil rahi hai?",
+      "gu": "શું હવે તેઓ શ્વાસ લે છે? છાતી હલે છે?"
+    }
   },
   {
     "id": "choking",
     "priority": 2,
-    "title": { "en": "Choking (adult)", "hi": "Gale mein atakna", "gu": "ગળામાં અટકવું" },
-    "requiredTriggers": { "incident": ["choking"] },
+    "title": {
+      "en": "Choking (adult)",
+      "hi": "Gale mein atakna",
+      "gu": "ગળામાં અટકવું"
+    },
+    "requiredTriggers": {
+      "incident": [
+        "choking"
+      ]
+    },
     "steps": {
       "en": [
         "If they can cough, ask them to keep coughing hard.",
@@ -56,19 +86,42 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT put fingers blindly into the mouth.", "Do NOT give water."],
-      "hi": ["Bina dekhe muh mein ungli mat daaliye.", "Paani mat dijiye."],
-      "gu": ["જોયા વગર મોઢામાં આંગળી નાખશો નહીં.", "પાણી આપશો નહીં."]
+      "en": [
+        "Do NOT put fingers blindly into the mouth.",
+        "Do NOT give water."
+      ],
+      "hi": [
+        "Bina dekhe muh mein ungli mat daaliye.",
+        "Paani mat dijiye."
+      ],
+      "gu": [
+        "જોયા વગર મોઢામાં આંગળી નાખશો નહીં.",
+        "પાણી આપશો નહીં."
+      ]
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – choking, adult",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Has the food come out? Can they cough or speak now?",
+      "hi": "Kya khana bahar aaya? Kya ab woh khaans ya bol pa rahe hain?",
+      "gu": "શું ખોરાક બહાર આવ્યો? શું હવે તેઓ ખાંસી કે બોલી શકે છે?"
+    }
   },
   {
     "id": "severe-bleeding",
     "priority": 3,
-    "title": { "en": "Severe bleeding", "hi": "Zyada khoon behna", "gu": "વધુ લોહી વહેવું" },
-    "requiredTriggers": { "bleeding": ["heavy", "yes"] },
+    "title": {
+      "en": "Severe bleeding",
+      "hi": "Zyada khoon behna",
+      "gu": "વધુ લોહી વહેવું"
+    },
+    "requiredTriggers": {
+      "bleeding": [
+        "heavy",
+        "yes"
+      ]
+    },
     "steps": {
       "en": [
         "Take a clean cloth and press it firmly on the wound.",
@@ -87,19 +140,44 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT remove anything stuck in the wound.", "Do NOT remove the soaked cloth."],
-      "hi": ["Ghaav mein phansi koi cheez mat nikaliye.", "Bheega hua kapda mat hataiye."],
-      "gu": ["ઘામાં ફસાયેલી કોઈ વસ્તુ કાઢશો નહીં.", "ભીંજાયેલું કપડું હટાવશો નહીં."]
+      "en": [
+        "Do NOT remove anything stuck in the wound.",
+        "Do NOT remove the soaked cloth."
+      ],
+      "hi": [
+        "Ghaav mein phansi koi cheez mat nikaliye.",
+        "Bheega hua kapda mat hataiye."
+      ],
+      "gu": [
+        "ઘામાં ફસાયેલી કોઈ વસ્તુ કાઢશો નહીં.",
+        "ભીંજાયેલું કપડું હટાવશો નહીં."
+      ]
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – external bleeding",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Is the bleeding less now? Are they still awake?",
+      "hi": "Kya khoon ab kam hua? Kya woh abhi bhi hosh mein hain?",
+      "gu": "શું લોહી હવે ઓછું થયું? શું તેઓ હજી ભાનમાં છે?"
+    }
   },
   {
     "id": "unconscious-breathing",
     "priority": 4,
-    "title": { "en": "Unconscious but breathing", "hi": "Behosh, par saans chal rahi", "gu": "બેભાન, પણ શ્વાસ ચાલે છે" },
-    "requiredTriggers": { "conscious": ["no"], "breathing": ["yes"] },
+    "title": {
+      "en": "Unconscious but breathing",
+      "hi": "Behosh, par saans chal rahi",
+      "gu": "બેભાન, પણ શ્વાસ ચાલે છે"
+    },
+    "requiredTriggers": {
+      "conscious": [
+        "no"
+      ],
+      "breathing": [
+        "yes"
+      ]
+    },
     "steps": {
       "en": [
         "Gently turn them onto their side, top knee bent, head tilted slightly back.",
@@ -118,19 +196,44 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT give water or food.", "Do NOT leave them alone.", "Do NOT move them if a neck or back injury is possible, unless they are vomiting."],
-      "hi": ["Paani ya khaana mat dijiye.", "Unhe akela mat chhodiye.", "Gardan ya peeth mein chot ho sakti hai toh mat hilaiye, jab tak ulti na ho."],
-      "gu": ["પાણી કે ખાવાનું આપશો નહીં.", "તેમને એકલા છોડશો નહીં.", "ગરદન કે પીઠમાં ઈજા હોઈ શકે તો હલાવશો નહીં, સિવાય કે ઉલટી થાય."]
+      "en": [
+        "Do NOT give water or food.",
+        "Do NOT leave them alone.",
+        "Do NOT move them if a neck or back injury is possible, unless they are vomiting."
+      ],
+      "hi": [
+        "Paani ya khaana mat dijiye.",
+        "Unhe akela mat chhodiye.",
+        "Gardan ya peeth mein chot ho sakti hai toh mat hilaiye, jab tak ulti na ho."
+      ],
+      "gu": [
+        "પાણી કે ખાવાનું આપશો નહીં.",
+        "તેમને એકલા છોડશો નહીં.",
+        "ગરદન કે પીઠમાં ઈજા હોઈ શકે તો હલાવશો નહીં, સિવાય કે ઉલટી થાય."
+      ]
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – recovery position",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Are they still breathing? Tell me if it stops.",
+      "hi": "Kya saans abhi bhi chal rahi hai? Ruk jaaye toh turant bataiye.",
+      "gu": "શું શ્વાસ હજી ચાલે છે? બંધ થાય તો તરત કહો."
+    }
   },
   {
     "id": "labour",
     "priority": 5,
-    "title": { "en": "Labour / delivery", "hi": "Prasav / delivery", "gu": "પ્રસૂતિ / ડિલિવરી" },
-    "requiredTriggers": { "incident": ["labour"] },
+    "title": {
+      "en": "Labour / delivery",
+      "hi": "Prasav / delivery",
+      "gu": "પ્રસૂતિ / ડિલિવરી"
+    },
+    "requiredTriggers": {
+      "incident": [
+        "labour"
+      ]
+    },
     "steps": {
       "en": [
         "Help her lie down on her left side or in whatever position is comfortable.",
@@ -149,19 +252,41 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT pull the baby or the cord.", "Do NOT cut the cord."],
-      "hi": ["Bacche ya naal ko mat kheenchiye.", "Naal mat kaatiye."],
-      "gu": ["બાળક કે નાળ ખેંચશો નહીં.", "નાળ કાપશો નહીં."]
+      "en": [
+        "Do NOT pull the baby or the cord.",
+        "Do NOT cut the cord."
+      ],
+      "hi": [
+        "Bacche ya naal ko mat kheenchiye.",
+        "Naal mat kaatiye."
+      ],
+      "gu": [
+        "બાળક કે નાળ ખેંચશો નહીં.",
+        "નાળ કાપશો નહીં."
+      ]
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – emergency childbirth",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Can you see the baby's head? How often are the pains coming?",
+      "hi": "Kya bachche ka sir dikh raha hai? Dard kitni der mein aa raha hai?",
+      "gu": "શું બાળકનું માથું દેખાય છે? દુખાવો કેટલી વારે આવે છે?"
+    }
   },
   {
     "id": "burns",
     "priority": 6,
-    "title": { "en": "Burns", "hi": "Jalna", "gu": "દાઝવું" },
-    "requiredTriggers": { "incident": ["burn"] },
+    "title": {
+      "en": "Burns",
+      "hi": "Jalna",
+      "gu": "દાઝવું"
+    },
+    "requiredTriggers": {
+      "incident": [
+        "burn"
+      ]
+    },
     "steps": {
       "en": [
         "Move away from the fire or heat source if it is safe.",
@@ -180,12 +305,29 @@
       ]
     },
     "doNot": {
-      "en": ["Do NOT put ice, toothpaste, ghee or oil.", "Do NOT burst blisters.", "Do NOT pull off clothing stuck to the burn."],
-      "hi": ["Baraf, toothpaste, ghee ya tel mat lagaiye.", "Chhaale mat phodiye.", "Chipke hue kapde mat kheenchiye."],
-      "gu": ["બરફ, ટૂથપેસ્ટ, ઘી કે તેલ લગાવશો નહીં.", "ફોલ્લા ફોડશો નહીં.", "ચોંટેલા કપડાં ખેંચશો નહીં."]
+      "en": [
+        "Do NOT put ice, toothpaste, ghee or oil.",
+        "Do NOT burst blisters.",
+        "Do NOT pull off clothing stuck to the burn."
+      ],
+      "hi": [
+        "Baraf, toothpaste, ghee ya tel mat lagaiye.",
+        "Chhaale mat phodiye.",
+        "Chipke hue kapde mat kheenchiye."
+      ],
+      "gu": [
+        "બરફ, ટૂથપેસ્ટ, ઘી કે તેલ લગાવશો નહીં.",
+        "ફોલ્લા ફોડશો નહીં.",
+        "ચોંટેલા કપડાં ખેંચશો નહીં."
+      ]
     },
     "source": "Indian First Aid Manual (IRCS & St John Ambulance India) – burns",
     "tag": "reference – not clinically validated",
-    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off"
+    "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
+    "recheck": {
+      "en": "Is cool water still running on the burn? Are they breathing normally?",
+      "hi": "Kya jale hisse par abhi bhi thanda paani daal rahe hain? Saans theek chal rahi hai?",
+      "gu": "શું દાઝેલા ભાગ પર હજી ઠંડું પાણી રેડો છો? શ્વાસ બરાબર ચાલે છે?"
+    }
   }
 ]

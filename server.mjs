@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
-import { attachStreamGateway } from './server/streamGateway.mjs';
+import { attachStreamGateway, isOriginAllowed } from './server/streamGateway.mjs';
 
 // Load .env for local `npm start` (Docker passes variables directly).
 if (existsSync('.env')) {
@@ -50,6 +50,15 @@ const TYPES = {
 };
 
 const KEYTERMS = VOCABULARY_KEYTERMS.slice(0, 45);
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+};
 
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -97,9 +106,14 @@ function normalizeGrounding(s) {
 
 export function createRateLimiter(limitPerMin = 60) {
   const hits = new Map();
+  let lastSweep = Date.now();
   return (ip, bucket = 'default') => {
     const key = `${bucket}:${ip}`;
     const now = Date.now();
+    if (now - lastSweep > 60_000 || hits.size > 5000) {
+      for (const [k, list] of hits) if (!list.length || now - list[list.length - 1] >= 60_000) hits.delete(k);
+      lastSweep = now;
+    }
     const list = (hits.get(key) || []).filter((t) => now - t < 60_000);
     list.push(now);
     hits.set(key, list);
@@ -129,9 +143,6 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
   if (!STT_KEY) return json(res, 503, { error: 'Speech engine key not set. Using the browser engine.' });
   const ip = getClientIp(req);
   if (rateLimitFn(ip, 'transcribe')) return json(res, 429, { error: 'Too many requests, wait a minute.' });
-  if (!consumeDailyQuota(1).allowed) {
-    return json(res, 429, { error: 'Daily speech engine limit reached. Using the browser engine is still possible.' });
-  }
   let audio;
   try {
     audio = await readBody(req);
@@ -139,6 +150,10 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
     return json(res, 413, { error: 'Audio too large.' });
   }
   if (audio.length < 1000) return json(res, 400, { error: 'Audio too short.' });
+  // Quota is spent only on a request that will actually reach the paid engine.
+  if (!consumeDailyQuota(1).allowed) {
+    return json(res, 429, { error: 'Daily speech engine limit reached. Using the browser engine is still possible.' });
+  }
 
   const prior = url.searchParams.get('prior');
   const call = async (language) => {
@@ -188,12 +203,6 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   if (rateLimitFn(ip, 'extract')) return json(res, 429, { error: 'Too many extraction requests, wait a minute.' });
   if (!LLM_KEY) return json(res, 200, { enabled: false, items: [] });
 
-  resetDailyCountersIfNewDay();
-  if (llmUsedToday >= LLM_DAILY_LIMIT) {
-    return json(res, 429, { enabled: true, fallback: true, items: [], error: 'Daily LLM extractor limit reached.' });
-  }
-  llmUsedToday += 1;
-
   let raw;
   try {
     raw = await readBody(req, 64 * 1024);
@@ -208,6 +217,16 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   }
   const line = body?.line;
   if (!line?.text || !line?.id) return json(res, 400, { error: 'Missing line payload.' });
+  // Never send dispatcher speech, unclear audio or low-confidence text to the LLM (and do not spend quota on it).
+  const confidence = typeof line.confidence === 'number' ? line.confidence : 1;
+  if (line.speaker === 'dispatcher' || line.channel === 'dispatcher' || confidence < 0.6 || /\[unclear\]/i.test(String(line.text))) {
+    return json(res, 200, { enabled: true, items: [], skipped: 'not a clear caller line' });
+  }
+  resetDailyCountersIfNewDay();
+  if (llmUsedToday >= LLM_DAILY_LIMIT) {
+    return json(res, 429, { enabled: true, fallback: true, items: [], error: 'Daily LLM extractor limit reached.' });
+  }
+  llmUsedToday += 1;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 750);
@@ -254,13 +273,28 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
 export function createAppServer(options = {}) {
   const streamingProvider = selectStreamingProvider(options.env || process.env);
   const rateLimitFn = options.rateLimiter || createRateLimiter(options.rateLimitPerMin ?? 60);
+  const env = options.env || process.env;
+  const requirePostOrigin =
+    options.requireOrigin !== undefined ? Boolean(options.requireOrigin) : env.NODE_ENV === 'production' && env.ALLOW_NON_BROWSER_API !== 'true';
+  const allowedOrigins = new Set(
+    String(options.allowedOrigins ?? env.ALLOWED_WS_ORIGINS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
   const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+    if (url.pathname.startsWith('/api/') && req.method === 'POST' && !isOriginAllowed(req, allowedOrigins, requirePostOrigin)) {
+      return json(res, 403, { error: 'Cross-origin request blocked.' });
+    }
 
     if (url.pathname === '/api/health') return json(res, 200, { ok: true, streamingProvider });
     if (url.pathname === '/api/config') {
       return json(res, 200, {
         stt: STT_KEY ? `ElevenLabs ${STT_MODEL}` : null,
+        // Any configured streaming engine (Sarvam / Deepgram / ElevenLabs realtime) enables the live mic over /ws/stream.
+        streamingStt: streamingProvider !== 'local-stream-sim' ? streamingProvider : null,
         streamingProvider,
         wsPath: '/ws/stream',
         llmExtractor: Boolean(LLM_KEY),
@@ -281,10 +315,13 @@ export function createAppServer(options = {}) {
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
       res.end(data);
     } catch {
-      file = join(DIST, 'index.html');
-      const data = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES['.html'] });
-      res.end(data);
+      try {
+        const data = await readFile(join(DIST, 'index.html'));
+        res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+        res.end(data);
+      } catch {
+        json(res, 503, { error: 'App not built. Run npm run build.' });
+      }
     }
   });
 

@@ -1,6 +1,6 @@
-# Phase 1: Wispr Flow Reverse Engineering Research Report
+# Phase 1: Public Streaming Architecture Study (public sources only)
 
-> **Scope & Epistemic Hygiene:** This report synthesizes public engineering blogs, infrastructure partner case studies, and leadership interviews from Wispr Flow (Wispr Advanced Interfaces Lab). Findings are strictly separated into **Verified Public Findings**, **Engineering Hypotheses**, and **Proprietary / Unavailable Information**. No internal implementation details are invented.
+> **Scope & Epistemic Hygiene:** This is a study of PUBLICLY published material only — no product was decompiled, probed or reverse-engineered. This report synthesizes public engineering blogs, infrastructure partner case studies, and leadership interviews from Wispr Flow (Wispr Advanced Interfaces Lab). Findings are strictly separated into **Verified Public Findings**, **Engineering Hypotheses**, and **Proprietary / Unavailable Information**. No internal implementation details are invented.
 
 ---
 

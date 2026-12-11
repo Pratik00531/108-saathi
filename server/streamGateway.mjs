@@ -4,7 +4,7 @@ import { createAsrAdapter, selectStreamingProvider, VOCABULARY_KEYTERMS } from '
 const DEFAULT_MAX_PENDING_FRAMES = 64;
 const MAX_FRAME_BYTES = 128 * 1024;
 
-function isOriginAllowed(req, allowedOrigins, requireOrigin = false) {
+export function isOriginAllowed(req, allowedOrigins, requireOrigin = false) {
   const rawOrigin = req.headers?.origin;
   if (!rawOrigin) return !requireOrigin;
   let originUrl;
@@ -64,6 +64,34 @@ export function attachStreamGateway(httpServer, options = {}) {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const ipCounts = new Map();
+  // Idle sockets must not hold connection slots forever.
+  const idleTimeoutMs = options.idleTimeoutMs ?? Number(env.WS_IDLE_TIMEOUT_MS || 60_000);
+  const heartbeatMs = options.heartbeatMs ?? Number(env.WS_HEARTBEAT_MS || 15_000);
+  const heartbeat = setInterval(() => {
+    const now = Date.now();
+    for (const client of wss.clients) {
+      if (client._awaitingPong) {
+        client.terminate(); // missed a whole heartbeat: dead connection
+        continue;
+      }
+      if (now - (client._lastActivity || now) > idleTimeoutMs) {
+        try {
+          client.close(4000, 'idle timeout');
+        } catch {
+          client.terminate();
+        }
+        continue;
+      }
+      client._awaitingPong = true;
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+      }
+      client._sweep?.(now);
+    }
+  }, heartbeatMs);
+  heartbeat.unref?.();
 
   const upgradeHandler = (req, socket, head) => {
     const url = new URL(req.url || '/', 'http://localhost');
@@ -104,6 +132,11 @@ export function attachStreamGateway(httpServer, options = {}) {
   httpServer.on('upgrade', upgradeHandler);
 
   wss.on('connection', (ws) => {
+    ws._lastActivity = Date.now();
+    ws._awaitingPong = false;
+    ws.on('pong', () => {
+      ws._awaitingPong = false;
+    });
     const clientIp = ws._clientIp || 'unknown';
     const requestedProvider = ws._requestedProvider || selectStreamingProvider(env);
     const adapters = new Map();
@@ -115,7 +148,13 @@ export function attachStreamGateway(httpServer, options = {}) {
 
     const send = (obj) => {
       if (closed || ws.readyState !== ws.OPEN) return;
+      if (ws.bufferedAmount > 1024 * 1024) return; // slow client: drop telemetry instead of growing memory
       ws.send(JSON.stringify(obj));
+    };
+    // Forget utterance timestamps that never got a final (bounded memory).
+    ws._sweep = (now) => {
+      for (const [id, t] of utteranceServerRxTs) if (now - t > 60_000) utteranceServerRxTs.delete(id);
+      while (utteranceServerRxTs.size > 200) utteranceServerRxTs.delete(utteranceServerRxTs.keys().next().value);
     };
 
     const getAdapter = (channel) => {
@@ -177,6 +216,7 @@ export function attachStreamGateway(httpServer, options = {}) {
     ws.on('message', (raw, isBinary) => {
       if (closed) return;
       const rxAt = Date.now();
+      ws._lastActivity = rxAt;
       if (isBinary) {
         if (raw.length > MAX_FRAME_BYTES) return;
         const copy = Buffer.from(raw);
@@ -225,9 +265,8 @@ export function attachStreamGateway(httpServer, options = {}) {
           getAdapter(msg.channel).commit(msg.utteranceId || null);
         };
         if (frameQueue.length > 0) {
-          // Ensure prior queued audio frames flush into the adapter before commit executes
-          frameQueue.push(doCommit);
-          scheduleDrain();
+          // Ensure prior queued audio frames flush into the adapter before commit executes (bounded like audio).
+          enqueueFrame(msg.seq, rxAt, doCommit);
         } else {
           doCommit();
         }
@@ -304,6 +343,7 @@ export function attachStreamGateway(httpServer, options = {}) {
     close: () =>
       new Promise((resolve) => {
         httpServer.off('upgrade', upgradeHandler);
+        clearInterval(heartbeat);
         for (const client of wss.clients) {
           try {
             client.close();

@@ -36,3 +36,16 @@ describe('dispatcher commands', () => {
     expect(parseCommand('hello world', ctx()).action).toBeNull();
   });
 });
+
+import { parseHandoffCommand } from '../handoffCommands';
+describe('Wispr Flow style dictation', () => {
+  const ctx = { suggestedProtocolId: null, activeProtocolId: null, nextStepIndex: null, fieldValues: { incident: null, patients: null, conscious: null, breathing: null, bleeding: null, location: 'Isanpur', callback: null } };
+  it('handles punctuation, capitals, English and Devanagari', () => {
+    expect(parseCommand('Not breathing.', ctx).action).toMatchObject({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
+    expect(parseCommand('Unconscious.', ctx).action).toMatchObject({ type: 'CONFIRM_FIELD', field: 'conscious', value: 'no' });
+    expect(parseCommand('Location confirm.', ctx).action).toMatchObject({ type: 'CONFIRM_FIELD', field: 'location' });
+    expect(parseCommand('सांस नहीं।', ctx).action).toMatchObject({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });
+    expect(parseHandoffCommand('Please dispatch.')).toBe('dispatch');
+    expect(parseHandoffCommand('Correction approve!')).toBe('approve');
+  });
+});

@@ -140,11 +140,15 @@ describe('108 Saathi – full UI and safety QA', () => {
     await playFromMenu('Noisy – collapse', 60);
 
     expect(row(container, 'Breathing').textContent).toContain('Caller said two things');
-    expect(container.textContent).not.toContain('Not breathing – hands-only CPR');
+    // no CPR card is offered or read on a conflicting answer...
+    expect(container.querySelector('.sheet .offer, .sheet .reading')).toBeNull();
     expect(container.textContent).toContain('Settle the conflicting answer');
+    // ...but the escalation watch tells the dispatcher exactly what to re-check
+    expect(container.querySelector('.alert.escalate')?.textContent).toMatch(/Ask now: Kya woh saans le rahe hain/);
 
     await runCommand('saans nahi');
     expect(row(container, 'Breathing').textContent).toContain('Confirmed by you');
+    expect(container.querySelector('.alert.escalate')).toBeNull();
     expect(container.textContent).toContain('Not breathing – hands-only CPR');
   });
 

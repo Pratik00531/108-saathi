@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { caseReducer, initialCase } from './engine/caseState';
-import { callerLanguage, computeAskNext, computeUrgency, matchProtocols } from './engine/decisions';
+import { callerLanguage, computeAskNext, computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
 import { StreamingIntelligenceSession } from './engine/streamingPipeline';
 import type { FieldKey, ProtocolCard, StreamingTelemetry, TranscriptLine } from './engine/types';
 import { FIELD_KEYS } from './engine/types';
@@ -11,15 +11,21 @@ import { DispatchCard } from './components/DispatchCard';
 import { Icon } from './components/Icon';
 import { AskNextPanel, ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
+import { parseHandoffCommand } from './voice/handoffCommands';
+import { deriveLocations, sameLocation } from './engine/locationModel';
+import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } from './engine/handoff';
+import { matchAreas } from './engine/extractor';
+import { HandoffPanel } from './components/HandoffPanel';
+import { geoFor } from './data/areaGeo';
 import { speechSupported, startRecogniser, type Recogniser } from './voice/speech';
-import { CallAudio, loadManifest, wait, type AudioManifest } from './voice/callAudio';
+import { CallAudio, loadManifest, speakWithBrowser, wait, type AudioManifest } from './voice/callAudio';
 import { StreamCallClient } from './voice/streamClient';
-import { toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
+import { startUtteranceRecorder, toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
 import type { DemoLine } from './data/demoCalls';
 
 const LIBRARY = libraryJson as ProtocolCard[];
 const sttCache = new Map<string, Promise<EngineResult>>();
-const QUICK = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'];
+const QUICK = ['khoon confirm', 'saans nahi', 'location confirm', 'pin confirm karke bhejo', 'correction approve', 'card padho', 'urgency critical'];
 
 const INITIAL_TELEMETRY: StreamingTelemetry = {
   provider: 'local',
@@ -35,6 +41,72 @@ const INITIAL_TELEMETRY: StreamingTelemetry = {
 
 export default function App() {
   const [state, dispatch] = useReducer(caseReducer, undefined, () => initialCase());
+  const [handoff, rawSendHandoff] = useReducer(handoffReducer, undefined, initialHandoff);
+  const [callerAtScene, setCallerAtScene] = useState(false);
+  const [callKey, setCallKey] = useState(0);
+  const handoffRef = useRef(handoff);
+  handoffRef.current = handoff;
+
+  // Location confirmed/typed on the incident tag drives the map too (and wins until the caller clearly says a new place).
+  const locField = state.fields.location;
+  const [locConfirm, setLocConfirm] = useState<{ value: string; afterT: number } | null>(null);
+  useEffect(() => {
+    if (!locField.confirmedByDispatcher || !locField.value) {
+      if (locConfirm) setLocConfirm(null);
+      return;
+    }
+    if (locConfirm?.value !== locField.value) {
+      const lastT = state.lines.length ? state.lines[state.lines.length - 1].t : 0;
+      setLocConfirm({ value: locField.value, afterT: lastT });
+    }
+  }, [locField.value, locField.confirmedByDispatcher]);
+  const dispatcherLocation = useMemo(() => {
+    if (!locConfirm) return null;
+    const parts = locConfirm.value.split(' · ');
+    const areas = matchAreas(parts[0]);
+    return { areas, landmark: parts.slice(1).join(' · ') || null, text: locConfirm.value, afterT: locConfirm.afterT };
+  }, [locConfirm]);
+  const picture = useMemo(
+    () => deriveLocations(state.lines, { callerAtScene, dispatcherLocation }),
+    [state.lines, callerAtScene, dispatcherLocation],
+  );
+  const pictureRef = useRef(picture);
+  pictureRef.current = picture;
+
+  /** Every handoff action also keeps the incident tag in sync. */
+  const sendHandoff = (a: HandoffAction) => {
+    const before = handoffRef.current;
+    rawSendHandoff(a);
+    const fmt = (areas: string[], landmark: string | null) => [areas.join(' / '), landmark].filter(Boolean).join(' · ');
+    if (a.type === 'DISPATCH' && !latestVersion(before)) {
+      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.pin.areas, a.pin.landmark) });
+    }
+    if (a.type === 'APPROVE' && before.proposal) {
+      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.areas ?? before.proposal.areas, before.proposal.landmark) });
+    }
+  };
+
+  // Handoff events go into the one call record as well.
+  const loggedHandoff = useRef(0);
+  useEffect(() => {
+    if (handoff.log.length < loggedHandoff.current) loggedHandoff.current = 0;
+    for (const e of handoff.log.slice(loggedHandoff.current)) {
+      dispatch({ type: 'AUDIT', actor: /^(Dispatcher|Crew acknowledged)/.test(e.text) ? 'dispatcher' : 'system', text: `[handoff] ${e.text}`, at: e.at });
+    }
+    loggedHandoff.current = handoff.log.length;
+  }, [handoff.log]);
+
+  // After dispatch, a CLEAR changed incident location becomes a proposal. It never reaches the crew without approval.
+  // Unclear or ambiguous places are only shown (uncertainChange), never proposed.
+  useEffect(() => {
+    const latest = latestVersion(handoff);
+    const inc = picture.incident;
+    if (!latest || !inc || !inc.areas.length) return;
+    if (inc.unclear || inc.precision === 'ambiguous') return;
+    if (sameLocation(inc, latest)) return;
+    if (inc.lineId === latest.sourceLineId && inc.snippet === latest.sourceSnippet) return;
+    sendHandoff({ type: 'PROPOSE', proposal: { areas: inc.areas, landmark: inc.landmark, lineId: inc.lineId, snippet: inc.snippet, proposedAt: Date.now() } });
+  }, [picture.incident, handoff]);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -44,6 +116,9 @@ export default function App() {
   const [running, setRunning] = useState<'none' | 'demo' | 'mic'>('none');
   const [live, setLive] = useState<LiveSpeech | null>(null);
   const [stt, setStt] = useState<string | null>(null);
+  const [streamingStt, setStreamingStt] = useState<string | null>(null);
+  /** Any server speech engine (batch ElevenLabs or a streaming Sarvam/Deepgram/ElevenLabs key). */
+  const liveEngine = stt ?? streamingStt;
   const [streamProvider, setStreamProvider] = useState<string>('local-stream-sim');
   const [llmExtractor, setLlmExtractor] = useState(false);
   const [telemetry, setTelemetry] = useState<StreamingTelemetry>(INITIAL_TELEMETRY);
@@ -92,6 +167,7 @@ export default function App() {
       .then((c) => {
         setLlmMsg(c.message || '');
         setStt(c.stt ?? null);
+        setStreamingStt(c.streamingStt ?? null);
         if (c.streamingProvider) setStreamProvider(c.streamingProvider);
         const llmOn = Boolean(c.llmExtractor);
         setLlmExtractor(llmOn);
@@ -122,6 +198,7 @@ export default function App() {
     timers.current = [];
     rec.current?.stop();
     rec.current = null;
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     audio.current?.stop();
     audio.current = null;
     setLive(null);
@@ -133,6 +210,11 @@ export default function App() {
     lastCallerLang.current = undefined;
     sessionRef.current?.reset(streamProvider);
     dispatch({ type: 'RESET' });
+    rawSendHandoff({ type: 'RESET' });
+    loggedHandoff.current = 0;
+    setLocConfirm(null);
+    setCallKey((k) => k + 1);
+    setCallerAtScene(false);
     setFeedback('');
   };
 
@@ -217,7 +299,9 @@ export default function App() {
       } else {
         const sec = Math.max(1.2, l.text.split(/\s+/).length * 0.38);
         caption(l, sec, run, i, lineStartMs);
-        await wait(sec * 1000);
+        // No recorded voices for this call: use the browser's own voice so the demo is not silent.
+        if (speakAloud) await speakWithBrowser(l, sec);
+        else await wait(sec * 1000);
       }
       if (runId.current !== run) return;
 
@@ -250,6 +334,11 @@ export default function App() {
         speechEndedAtMs,
       });
       await wait(isCaller ? 300 : 450);
+      if (l.command && runId.current === run) {
+        await wait(50);
+        runHandoffCommandRef.current(l.command);
+        setFeedback((f) => `[scripted] ${f}`);
+      }
     }
     if (runId.current === run) {
       audio.current = null;
@@ -312,7 +401,7 @@ export default function App() {
     callStart.current = Date.now();
     const run = runId.current;
 
-    if (stt && typeof WebSocket !== 'undefined' && typeof AudioContext !== 'undefined') {
+    if (liveEngine && typeof WebSocket !== 'undefined' && typeof AudioContext !== 'undefined') {
       sessionRef.current?.reset(streamProvider);
       const client = new StreamCallClient({
         onStateChange: (connState, provider) => {
@@ -370,7 +459,57 @@ export default function App() {
     startBrowserMic(run);
   };
 
+  const runHandoffCommand = (text: string): boolean => {
+    const intent = parseHandoffCommand(text);
+    if (!intent) return false;
+    const now = Date.now();
+    const handoff = handoffRef.current;
+    const picture = pictureRef.current;
+    const latest = latestVersion(handoff);
+    const inc = picture.incident;
+    if (intent === 'caller_at_scene') {
+      setCallerAtScene(true);
+      setFeedback(picture.caller ? `Caller is at the scene: incident location = ${picture.caller.areas.join(' / ') || 'caller location'}.` : 'Noted: caller is at the scene.');
+      return true;
+    }
+    if (intent === 'dispatch') {
+      if (latest) return setFeedback(`Already sent (v${latest.version}). Corrections need approval.`), true;
+      const areas = inc?.areas ?? [];
+      if (!inc || areas.length !== 1 || inc.precision === 'ambiguous' || inc.unclear) {
+        setFeedback('Incident location is not clear enough. Confirm it with the caller, then use the button on the map panel.');
+        return true;
+      }
+      const g = geoFor(areas[0]);
+      sendHandoff({ type: 'DISPATCH', at: now, pin: { areas, landmark: inc.landmark, lat: g?.lat ?? null, lng: g?.lng ?? null, sourceLineId: inc.lineId, sourceSnippet: inc.snippet } });
+      setFeedback(`Sent v1 to crew: ${areas[0]}${inc.landmark ? ' · ' + inc.landmark : ''}.`);
+      return true;
+    }
+    if (intent === 'approve') {
+      const areas = handoff.proposal?.areas ?? [];
+      if (!handoff.proposal) return setFeedback('No correction is waiting.'), true;
+      if (areas.length !== 1) return setFeedback('The correction names more than one area. Tap the right one.'), true;
+      const g = geoFor(areas[0]);
+      sendHandoff({ type: 'APPROVE', at: now, areas, lat: g?.lat ?? null, lng: g?.lng ?? null });
+      setFeedback(`Correction approved and sent as v${(latest?.version ?? 0) + 1}.`);
+      return true;
+    }
+    if (intent === 'reject') return sendHandoff({ type: 'REJECT', at: now }), setFeedback('Kept the current location.'), true;
+    if (intent === 'crew_offline') return sendHandoff({ type: 'CREW_OFFLINE', at: now }), setFeedback('Crew device offline (simulated).'), true;
+    if (intent === 'crew_online') return sendHandoff({ type: 'CREW_ONLINE', at: now }), setFeedback('Crew device back online (simulated).'), true;
+    if (intent === 'crew_ack') {
+      if (handoff.crewHasVersion === null) return setFeedback('Crew has no job yet.'), true;
+      sendHandoff({ type: 'CREW_ACK', version: handoff.crewHasVersion, at: now });
+      setFeedback(`Crew acknowledged v${handoff.crewHasVersion}.`);
+      return true;
+    }
+    return false;
+  };
+
+  const runHandoffCommandRef = useRef(runHandoffCommand);
+  runHandoffCommandRef.current = runHandoffCommand;
+
   const runCommand = (text: string) => {
+    if (runHandoffCommand(text)) return;
     const fieldValues = Object.fromEntries(FIELD_KEYS.map((k) => [k, state.fields[k].value])) as Record<FieldKey, string | null>;
     const active = state.activeProtocol ? LIBRARY.find((c) => c.id === state.activeProtocol!.id) : null;
     const nextStep = active ? active.steps.en.findIndex((_, i) => !state.activeProtocol!.ticked.includes(i)) : -1;
@@ -384,8 +523,41 @@ export default function App() {
     setFeedback(res.feedback);
   };
 
-  const listenCommand = () => {
+  const listenCommand = async () => {
     setCmdListening(true);
+    // Prefer the server speech engine (works in Brave/Arc/Firefox, no browser network STT needed).
+    if (stt && typeof MediaRecorder !== 'undefined') {
+      let done = false;
+      let rec: { stop: () => void } | null = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        rec?.stop();
+        setCmdListening(false);
+      };
+      rec = await startUtteranceRecorder({
+        onSpeaking: () => undefined,
+        onUtterance: async (blob) => {
+          finish();
+          try {
+            const r = await transcribeAudio(blob, lastCallerLang.current);
+            if (r.text) {
+              setCmd(r.text);
+              runCommand(r.text);
+            } else setFeedback("Didn't hear a command.");
+          } catch (e) {
+            setFeedback(e instanceof Error ? e.message : 'Speech engine unavailable.');
+          }
+        },
+        onError: (m) => {
+          setFeedback(m);
+          finish();
+        },
+      });
+      if (!rec) return setCmdListening(false);
+      window.setTimeout(finish, 8000);
+      return;
+    }
     const r = startRecogniser('hi-IN', false, {
       onFinal: (text) => {
         setCmd(text);
@@ -413,6 +585,25 @@ export default function App() {
   const lastCardMs = telemetry.speechEndToCardMs.length
     ? telemetry.speechEndToCardMs[telemetry.speechEndToCardMs.length - 1]
     : null;
+
+  const dispatched = Boolean(latestVersion(handoff));
+  // Patient care comes first as soon as a first-aid card fits or is being read.
+  const escalation = detectEscalation(state, LIBRARY);
+  const careFirst = Boolean(state.activeProtocol || suggestions[0] || escalation);
+  const protocolPanel = (
+    <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} escalation={escalation} />
+  );
+  const handoffPanel = (
+    <HandoffPanel
+      key={callKey}
+      picture={picture}
+      handoff={handoff}
+      send={sendHandoff}
+      onFeedback={setFeedback}
+      onCallerAtScene={() => setCallerAtScene(true)}
+      compact={dispatched}
+    />
+  );
 
   return (
     <div className="app">
@@ -442,7 +633,9 @@ export default function App() {
           <details className="demo-menu" open={demoOpen} onToggle={(e) => setDemoOpen((e.target as HTMLDetailsElement).open)}>
             <summary>Demo calls</summary>
             <div className="menu">
-              {DEMO_CALLS.map((c) => (
+              {DEMO_CALLS.map((c) => {
+                const recorded = Boolean(manifest?.calls[c.id]?.length === c.lines.length);
+                return (
                 <button
                   key={c.id}
                   className={`menu-item ${c.id === demoId ? 'current' : ''}`}
@@ -457,9 +650,11 @@ export default function App() {
                   <span>
                     <b>{c.title}</b>
                     <small>{c.description}</small>
+                    <small className="voice-tag">{recorded ? 'Recorded voices' : 'Browser voice (no recording yet)'}</small>
                   </span>
                 </button>
-              ))}
+                );
+              })}
               <label className="menu-check">
                 <input type="checkbox" checked={speakAloud} onChange={(e) => setSpeakAloud(e.target.checked)} /> Play call audio
                 {!manifest && <small>Recorded voices not generated yet. Calls play silently.</small>}
@@ -474,7 +669,7 @@ export default function App() {
               <Icon name="ui-player-stop" size={18} /> End call
             </button>
           ) : (
-            <button className="primary big" onClick={startMic} disabled={!speechSupported() && !stt} title={stt ? `Live call, streamed to ${stt}` : speechSupported() ? 'Live call, streamed via browser speech' : 'Needs Chrome or Edge'}>
+            <button className="primary big" onClick={startMic} disabled={!speechSupported() && !liveEngine} title={liveEngine ? `Live call, streamed to ${liveEngine}` : speechSupported() ? 'Live call, streamed via browser speech' : 'Needs Chrome or Edge'}>
               <Icon name="ui-microphone" size={18} /> Take live call
             </button>
           )}
@@ -500,9 +695,13 @@ export default function App() {
           missingFields={state.missingFields}
         />
         <aside className="guide">
-          <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
+          {/* After dispatch the location is a one-line strip on top; before dispatch the map sits under first aid. */}
+          {dispatched && handoffPanel}
+          {careFirst && protocolPanel}
+          {!dispatched && handoffPanel}
           <AskNextPanel ask={ask} />
-          <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} />
+          <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
+          {!careFirst && protocolPanel}
         </aside>
       </main>
 
@@ -515,7 +714,7 @@ export default function App() {
             setCmd('');
           }}
         >
-          <button type="button" className={`talk ${cmdListening ? 'on' : ''}`} onClick={listenCommand} disabled={cmdListening || !speechSupported()} aria-label="Speak a command">
+          <button type="button" className={`talk ${cmdListening ? 'on' : ''}`} onClick={listenCommand} disabled={cmdListening || (!speechSupported() && !stt)} aria-label="Speak a command">
             <Icon name="ui-microphone" size={22} />
           </button>
           <label className="cmd-field">

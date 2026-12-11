@@ -24,24 +24,33 @@ export interface CommandResult {
 }
 
 const FIELD_WORDS: [FieldKey, RegExp][] = [
-  ['bleeding', /khoon|khun|blood|bleed|लोही|खून|લોહી/i],
+  ['bleeding', /khoon|khun|blood|bleed|लोही|खून|ख़ून|લોહી/i],
   ['breathing', /saans|saas|breath|सांस|साँस|શ્વાસ/i],
-  ['conscious', /hosh|conscious|behosh|होश|ભાન/i],
-  ['location', /location|jagah|jagha|address|pata|jagya|સરનામ|જગ્યા/i],
+  ['conscious', /hosh|conscious|behosh|होश|बेहोश|ભાન/i],
+  ['location', /location|jagah|jagha|address|pata|jagya|सरनाम|लोकेशन|जगह|સરનામ|જગ્યા/i],
   ['patients', /\blog\b|patients?|people|ghayal|લોકો|જણ/i],
   ['incident', /incident|ghatna|kya hua|ઘટના/i],
   ['callback', /number|phone|નંબર/i],
 ];
 
-const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|હા\b|હા$/i;
-const NO = /\b(nahi|nahin|nai|no|band|nathi)\b|નથી|ના$/i;
+const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|હા\b|હા$|हाँ|हां/i;
+const NO = /\b(nahi|nahin|nai|no|not|band|nathi|stopped)\b|નથી|ના$|नहीं|नही|बंद/i;
 const HEAVY = /\b(bahut|zyada|jyada|heavy)\b|બહુ|ખૂબ/i;
-const CONFIRM = /\b(confirm|sahi|correct|theek|ok|pakka)\b|બરાબર|સાચું/i;
-const WRONG = /\b(galat|wrong|hatao|remove|clear)\b|ખોટું/i;
+const CONFIRM = /\b(confirm|confirmed|sahi|correct|theek|ok|okay|pakka)\b|બરાબર|સાચું|कन्फर्म|सही|ठीक/i;
+const WRONG = /\b(galat|wrong|hatao|remove|clear)\b|ખોટું|गलत|हटाओ/i;
 const NUMBERS: Record<string, string> = { ek: '1', one: '1', do: '2', two: '2', teen: '3', three: '3', char: '4', chaar: '4', four: '4', paanch: '5', five: '5' };
 
+/** Wispr Flow / dictation adds punctuation and capitals ("Not breathing.", "सांस नहीं।"). Strip them. */
+export function normaliseCommand(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[.,!?।;:"'“”‘’()\[\]…-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
-  const text = raw.trim().toLowerCase();
+  const text = normaliseCommand(raw);
   if (!text) return { action: null, feedback: '' };
 
   // --- protocol card commands ---
@@ -50,7 +59,7 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
       const id = ctx.activeProtocolId ?? ctx.suggestedProtocolId;
       return id ? { action: { type: 'REJECT_PROTOCOL', id }, feedback: `${cardName(id)} card removed.` } : { action: null, feedback: 'There is no card to remove.' };
     }
-    if (/padho|read|confirm|chalu|start|વાંચ/.test(text)) {
+    if (/padho|read|confirm|chalu|start|badlo|switch|change|વાંચ|બદલ/.test(text)) {
       return ctx.suggestedProtocolId
         ? { action: { type: 'CONFIRM_PROTOCOL', id: ctx.suggestedProtocolId }, feedback: `${cardName(ctx.suggestedProtocolId)} card ready. Read it to the caller.` }
         : { action: null, feedback: 'No card fits yet. Confirm the facts first.' };
@@ -85,8 +94,8 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
 
   if (WRONG.test(text)) return { action: { type: 'CLEAR_FIELD', field }, feedback: `${FIELD_LABELS[field]} cleared.` };
 
-  // "behosh" alone means conscious = no
-  if (field === 'conscious' && /behosh|બેભાન/.test(text)) {
+  // "behosh" / "unconscious" alone means conscious = no
+  if (field === 'conscious' && /behosh|unconscious|not conscious|बेहोश|બેભાન/.test(text)) {
     return { action: { type: 'CONFIRM_FIELD', field, value: 'no' }, feedback: set(field, 'no') };
   }
   if (field === 'bleeding' && HEAVY.test(text)) {

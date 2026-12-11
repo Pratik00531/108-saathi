@@ -38,6 +38,24 @@
       "id": "nPczCjzI2devNBz1zQrb",
       "owner": "",
       "name": "Brian (restaurant manager, choking)"
+    },
+    "correction-uncertainty": {
+      "role": "Caller correcting address, Hinglish",
+      "id": "TX3LPaxmHKxFdv7VOQHJ",
+      "owner": "",
+      "name": "Liam (address correction)"
+    },
+    "multilingual-multi-patient": {
+      "role": "Highway crash bystander, HI+GU+EN",
+      "id": "cjVigY5qzO86Huf0OWal",
+      "owner": "",
+      "name": "Eric (highway crash)"
+    },
+    "handoff-correction": {
+      "role": "Younger brother, calm then rushed, Hinglish",
+      "id": "TX3LPaxmHKxFdv7VOQHJ",
+      "owner": "",
+      "name": "Liam (brother, handoff correction)"
     }
   },
   "note": "Free plan: ElevenLabs default (premade) voices only. Library voices need a paid plan."

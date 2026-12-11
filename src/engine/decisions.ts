@@ -90,3 +90,44 @@ export function matchProtocols(fields: CaseFields, library: ProtocolCard[], reje
     )
     .sort((a, b) => a.priority - b.priority);
 }
+
+export interface Escalation {
+  field: FieldKey;
+  heard: string;
+  snippet: string;
+  card: ProtocolCard;
+  question: string;
+}
+
+/**
+ * Patient-safety watch: a caller statement that is NOT yet usable (dispatcher had confirmed something else,
+ * the caller was unsure, or two answers conflict) but WOULD bring in a more urgent first-aid card.
+ * It never changes facts by itself — it tells the dispatcher what to re-check right now.
+ */
+export function detectEscalation(state: CaseState, library: ProtocolCard[]): Escalation | null {
+  const lang = callerLanguage(state);
+  const current = state.activeProtocol
+    ? library.find((c) => c.id === state.activeProtocol!.id) ?? null
+    : matchProtocols(state.fields, library, state.rejectedProtocols)[0] ?? null;
+  const bar = current ? current.priority : Number.POSITIVE_INFINITY;
+  let best: Escalation | null = null;
+
+  for (const k of Object.keys(state.fields) as FieldKey[]) {
+    const f = state.fields[k];
+    const hypotheses = new Set<string>();
+    if (f.confirmedByDispatcher || f.status === 'conflict') f.candidates.forEach((c) => hypotheses.add(c));
+    if (!f.confirmedByDispatcher && f.status === 'guess' && f.value) hypotheses.add(f.value);
+    for (const heard of hypotheses) {
+      if (heard === f.value && f.confirmedByDispatcher) continue;
+      const hypo: CaseFields = {
+        ...state.fields,
+        [k]: { ...f, value: heard, status: 'heard', confirmedByDispatcher: true, candidates: [] },
+      };
+      const top = matchProtocols(hypo, library, state.rejectedProtocols)[0];
+      if (!top || top.priority >= bar || (best && top.priority >= best.card.priority)) continue;
+      const ev = [...f.evidence].reverse().find((e) => e.value === heard);
+      best = { field: k, heard, snippet: ev?.snippet ?? heard, card: top, question: QUESTIONS[k][lang] };
+    }
+  }
+  return best;
+}

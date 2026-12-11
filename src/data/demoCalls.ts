@@ -9,6 +9,8 @@ export interface DemoLine {
   lang: Lang;
   confidence: number;
   noise?: number;
+  /** [scripted] dispatcher/crew action run after this line (demo only). */
+  command?: string;
 }
 
 export interface DemoCall {

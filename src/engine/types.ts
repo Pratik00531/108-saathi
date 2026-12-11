@@ -151,6 +151,8 @@ export interface ProtocolCard {
   source: string;
   tag: string;
   reviewStatus: string;
+  /** Question to ask the caller after the steps, to catch a change (NOT a medical instruction). */
+  recheck?: Record<'en' | 'hi' | 'gu', string>;
 }
 
 export const FIELD_KEYS: FieldKey[] = [

@@ -65,6 +65,7 @@ export type CaseAction =
   | { type: 'CONFIRM_PROTOCOL'; id: string }
   | { type: 'REJECT_PROTOCOL'; id: string }
   | { type: 'TICK_STEP'; index: number }
+  | { type: 'AUDIT'; actor: AuditEntry['actor']; text: string; at?: number }
   | { type: 'RESET' };
 
 const emptyField = (): FieldState => ({
@@ -506,6 +507,8 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
         contradictions: computeContradictions(merged.fields),
       };
     }
+    case 'AUDIT':
+      return { ...state, audit: [...state.audit, { at: action.at ?? Date.now(), actor: action.actor, text: action.text }] };
     case 'CONFIRM_FIELD': {
       const f = state.fields[action.field];
       const value = action.value ?? f.value;

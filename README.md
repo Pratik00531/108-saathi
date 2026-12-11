@@ -2,7 +2,7 @@
 
 > **DEMO — Not connected to real emergency services. Protocol content is reference only.**
 
-**A real-time streaming speech intelligence co-pilot for 108 ambulance dispatchers in India — inspired by Wispr Flow's low-latency contextual pipeline, built with strict emergency factual fidelity.**
+**A real-time streaming speech co-pilot for 108 ambulance dispatchers in India. It listens to the call, fills the incident tag, keeps the caller's place and the incident place apart, tells the dispatcher what first aid to read out right now, and tracks whether the ambulance crew has the latest location.**
 
 A panicked caller speaks Hindi, Gujarati, English or a mix, corrects themselves mid-sentence, and describes locations by landmarks (*"petrol pump ke peeche, mandir wali gali"*). 108 Saathi streams audio continuously over WebSockets (`100 ms` PCM16 frames), filters traffic/background noise with multi-feature VAD, extracts facts **incrementally from stable clauses while the caller is still speaking**, preserves self-corrections and uncertainty (`UNKNOWN` instead of guessing), and surfaces pre-approved first-aid reference cards only after dispatcher confirmation. **AI selects, it never prescribes** — it never talks to the caller and never decides alone.
 
@@ -18,8 +18,18 @@ Open **http://localhost:3000**. No `.env` or API key is needed to start and run 
 
 - **Local dev:** `npm install && npm run dev` (Vite on `:3000` + API/WebSocket server on `:3001`)
 - **Production build & start:** `npm run build && npm start`
-- **Automated tests:** `npm test` (**67 passing tests** across 7 suites, including all 12 synthetic emergency scenarios)
-- **Latency & accuracy benchmarks:** `npm run benchmark` (writes [`docs/benchmark-results.json`](docs/benchmark-results.json))
+- **Automated tests:** `npm test` (**126 passing tests** across 13 files)
+- **Separated benchmarks (simulated vs real audio):** `npm run audit:benchmark` (writes [`docs/audit-results.json`](docs/audit-results.json))
+- **Location & crew handoff eval (4 synthetic cases):** `npm run eval:handoff` (writes [`docs/handoff-eval-results.json`](docs/handoff-eval-results.json))
+
+### What the dispatcher sees
+
+1. **Incident tag** fills while the caller talks; unclear audio is struck through and fills nothing.
+2. **First aid to read out** sits on top as soon as a card fits: a big *"Say to the caller now"* line in the caller's language, then a re-check question. An **escalation watch** flags caller words that would change the card (e.g. *"ab saans nahi le rahe"* after breathing was confirmed) and asks the dispatcher to re-check — it never changes facts on its own.
+3. **Location without guessing** (offline map): caller's place and incident place are separate; ambiguous or unclear places never get a pin; the dispatcher confirms. After dispatch the map shrinks to a one-line strip.
+4. **Simulated crew handoff:** numbered location versions, corrections need dispatcher approval, *"Latest correction NOT delivered"* while the crew tablet is offline, green only when the crew acknowledges the latest version. Everything is written to one call record.
+
+Voice/typed commands (works with Wispr Flow dictation, punctuation is ignored): `khoon confirm`, `saans nahi`, `Not breathing.`, `location confirm`, `pin confirm karke bhejo`, `correction approve`, `correction galat`, `caller scene pe hai`, `card padho`, `card badlo`, `step ho gaya`.
 
 ---
 
@@ -37,9 +47,9 @@ Microphone / Call Audio (Caller & Dispatcher Channels)
   → Dispatcher Verification & Protocol Selection
 ```
 
-### Key Engineering Upgrades (Wispr Flow Principles Adapted for EMS)
+### Key Engineering Choices (streaming ideas adapted for EMS)
 
-1. **Continuous streaming instead of 900ms batch recording:** `src/voice/streamClient.ts` + `src/voice/vad.ts` stream `100 ms` 16kHz PCM16 frames over `/ws/stream`, cutting speech-end-to-card P50 latency from `1080.29 ms` to `353.18 ms` and delivering the first useful dispatch field in `52.47 ms` P50 while the caller is still speaking.
+1. **Continuous streaming instead of 900ms batch recording:** `src/voice/streamClient.ts` + `src/voice/vad.ts` stream `100 ms` 16kHz PCM16 frames over `/ws/stream`. On real prerecorded audio through ElevenLabs realtime, speech-end to dispatch card is `363 ms` P50 / `390 ms` P95 (see the benchmark section for what is and is not measured).
 2. **Incremental stable-clause extraction (`src/engine/streamingPipeline.ts`):** Processes only newly stabilized 3+ word deltas or completed clauses instead of re-sending full conversation history on every word, while keeping caller and dispatcher channels strictly separated.
 3. **Correction & epistemic uncertainty handling:**
    - *"Mere papa saans le rahe hain... nahi, mujhe pata nahi chal raha."* → resets breathing to **`UNKNOWN` (requires dispatcher verification)** and logs the retraction.
@@ -48,15 +58,17 @@ Microphone / Call Audio (Caller & Dispatcher Channels)
 
 ---
 
-## Measured Benchmark Highlights (`npm run benchmark`)
+## Measured Benchmarks — kept separate on purpose (`npm run audit:benchmark`)
 
-| Metric | Baseline (`HEAD` Batch) | Upgraded (Streaming Pipeline) |
-|---|---:|---:|
-| First Interim Transcript (P50 / P95) | `N/A` | `28.69 ms` / `40.95 ms` |
-| First Useful Dispatch Field (P50 / P95) | `1080.29 ms` / `1084.54 ms` | `52.47 ms` / `75.93 ms` |
-| Speech-End-to-Dispatch-Card (P50 / P95) | `1080.29 ms` / `1084.54 ms` | `353.18 ms` / `397.00 ms` |
-| Critical Emergency Field Accuracy (12 scenarios) | `86.7%` | `100.0%` |
-| Negation & Self-Correction Accuracy | `55.6%` | `100.0%` |
+| Tier | What it measures | Result |
+|---|---|---|
+| 1. Simulated text over local WebSocket | Our own code overhead only (no audio, no ASR) | first interim `20 ms` P50; extract + validate `1.55 ms` P50 |
+| 2. Real prerecorded audio → ElevenLabs `scribe_v2_realtime` | 6 identical clips, 100 ms paced chunks | first interim from audio start `2,585 ms` P50; speech-end → dispatch card `363 ms` P50 / `390 ms` P95 |
+| 3. Live microphone / phone line | — | **not run yet** |
+
+Not tested (no credentials): Sarvam AI, Deepgram, Google, Azure. Gujarati ASR quality is therefore unproven. Earlier numbers such as "28.69 ms first interim" came from simulated text, not audio, and are **not** speech latency.
+
+Accuracy: 12 synthetic scenarios and an 18-case set pass after fixes, but that 18-case set was used while fixing, so it is no longer held out. A fresh unseen set is still needed. **Not production-ready.**
 
 ---
 
@@ -66,17 +78,19 @@ Microphone / Call Audio (Caller & Dispatcher Channels)
 - **AI selects IDs only:** Never writes, paraphrases, or generates medical instructions (`src/data/protocol-library.json` is rendered verbatim).
 - **Human-in-the-loop:** Locations are never auto-confirmed; contradictions block protocols; AI/WS failures fall back cleanly without blocking manual dispatch.
 - **Zero audio retention:** `/ws/stream` keeps PCM buffers strictly in volatile RAM and discards them on commit/close.
+- **Abuse limits:** same-origin only for `/api/*` POSTs and `/ws/stream` in production, per-IP and total connection caps, idle-socket timeout, shared daily STT/LLM quotas spent only on valid requests, security headers on every response.
 
 ---
 
 ## Architecture, Research & Benchmark Reports
 
-- [`docs/01-wispr-flow-research.md`](docs/01-wispr-flow-research.md) — Phase 1 Wispr Flow reverse engineering report (Canto-1/2, Entity-GRPO, Baseten + TensorRT-LLM, p99 latency budgeting)
+- [`docs/01-public-streaming-architecture-study.md`](docs/01-public-streaming-architecture-study.md) — Phase 1 study of publicly published streaming speech architecture (public sources only)
 - [`docs/02-existing-architecture-audit.md`](docs/02-existing-architecture-audit.md) — Phase 2 audit of original `HEAD` batch pipeline & bottlenecks
 - [`docs/03-streaming-architecture-and-matrix.md`](docs/03-streaming-architecture-and-matrix.md) — Phase 3/5 streaming architecture diagram, ASR comparison matrix, and safety matrix
 - [`docs/04-benchmark-and-cost-report.md`](docs/04-benchmark-and-cost-report.md) — Phase 4/6 latency, chunk-sweep, accuracy, live ElevenLabs probe, and Gujarat 108 cost report
 - [`docs/05-independent-systems-audit.md`](docs/05-independent-systems-audit.md) — **Independent Systems Audit** (3-tier separation, real MP3->PCM16 ElevenLabs WS vs Batch benchmarks, 18-case held-out eval, VAD acoustic audit, and defect fixes)
-- [`docs/benchmark-results.json`](docs/benchmark-results.json) & [`docs/audit-results.json`](docs/audit-results.json) — Raw reproducible benchmark & audit JSON outputs
+- [`docs/06-location-and-handoff.md`](docs/06-location-and-handoff.md) — Location without guessing, simulated crew handoff, care-first layout, escalation watch, 4-case eval
+- [`docs/benchmark-results.json`](docs/benchmark-results.json) (simulated, superseded) & [`docs/audit-results.json`](docs/audit-results.json) — Raw reproducible benchmark & audit JSON outputs
 - [`docs/108-Saathi-Pitch-Deck.pdf`](docs/108-Saathi-Pitch-Deck.pdf) & [`docs/demo-script-3min.md`](docs/demo-script-3min.md) — Pitch material
 
 ## Optional Environment Variables

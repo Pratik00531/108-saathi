@@ -206,14 +206,53 @@ describe('Audit security & reliability hardening', () => {
     const body = JSON.stringify({ line: { id: 'l1', text: 'accident hua hai' } });
 
     // Attacker rotates spoofed leftmost IP while proxy appends the real client IP on the right
-    const r1 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.1, 198.51.100.1' }, body });
-    const r2 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.2, 198.51.100.1' }, body });
-    const r3 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.3, 198.51.100.1' }, body });
-    const rOtherIp = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.3, 198.51.100.2' }, body });
+    const r1 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, 'x-forwarded-for': '9.9.9.1, 198.51.100.1' }, body });
+    const r2 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, 'x-forwarded-for': '9.9.9.2, 198.51.100.1' }, body });
+    const r3 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, 'x-forwarded-for': '9.9.9.3, 198.51.100.1' }, body });
+    const rOtherIp = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, 'x-forwarded-for': '9.9.9.3, 198.51.100.2' }, body });
 
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
     expect(r3.status).toBe(429);
     expect(rOtherIp.status).toBe(200);
+  });
+
+  it('blocks cross-origin / origin-less POSTs in production and sets security headers', async () => {
+    const { server, gateway } = createAppServer({ env: { NODE_ENV: 'production' } });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    cleanups.push(async () => {
+      await gateway.close();
+      await new Promise<void>((r) => server.close(() => r()));
+    });
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+    const body = JSON.stringify({ line: { id: 'l1', text: 'accident hua hai' } });
+    const evil = await fetch(`${base}/api/extract`, { method: 'POST', headers: { Origin: 'https://evil.example' }, body });
+    const none = await fetch(`${base}/api/transcribe`, { method: 'POST', body: '' });
+    const same = await fetch(`${base}/api/extract`, { method: 'POST', headers: { Origin: base }, body });
+    expect(evil.status).toBe(403);
+    expect(none.status).toBe(403);
+    expect(same.status).toBe(200);
+    const h = await fetch(`${base}/api/health`);
+    expect(h.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(h.headers.get('x-frame-options')).toBe('DENY');
+    expect(h.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+
+  it('closes idle WebSocket connections so slots are freed', async () => {
+    const http = createServer();
+    const gw = attachStreamGateway(http, { env: {}, idleTimeoutMs: 120, heartbeatMs: 60 });
+    await new Promise<void>((r) => http.listen(0, '127.0.0.1', () => r()));
+    cleanups.push(async () => {
+      await gw.close();
+      await new Promise<void>((r) => http.close(() => r()));
+    });
+    const { port } = http.address() as AddressInfo;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/stream`);
+    const code = await new Promise<number>((resolve) => {
+      ws.on('close', (c) => resolve(c));
+      setTimeout(() => resolve(-1), 2000);
+    });
+    expect(code).toBe(4000);
   });
 });

@@ -414,5 +414,88 @@
         "speak": "सरखेज एसजी हाईवे, ज़ायडस हॉस्पिटल चार रस्ता पासे।"
       }
     ]
+  },
+  {
+    "id": "handoff-correction",
+    "title": "Hinglish – caller elsewhere, correction after dispatch (map & crew)",
+    "description": "Caller is in Maninagar, accident is in Isanpur. After dispatch the caller corrects the place while the crew tablet is offline. Dispatcher actions marked [scripted] are part of the demo script; approval, reconnect and crew acknowledgement are left to you.",
+    "caller": "younger brother, calm then rushed",
+    "noise": 0.01,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "108, aapki kya emergency hai?",
+        "speak": "108, aapki kya emergency hai?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Main Maninagar mein hoon, mere bhai ka accident Isanpur mein hua hai, bike se gir gaya",
+        "speak": "Main Maninagar mein hoon, mere bhai ka accident Isanpur mein hua hai, bike se gir gaya"
+      },
+      {
+        "t": 9,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Accident ki jagah pe koi landmark?",
+        "speak": "Accident ki jagah pe koi landmark?"
+      },
+      {
+        "t": 12,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Isanpur BRTS bus stand ke paas, wo road pe pada hai",
+        "speak": "Isanpur BRTS bus stand ke paas, wo road pe pada hai"
+      },
+      {
+        "t": 17,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Theek hai, ambulance bhej raha hoon.",
+        "speak": "Theek hai, ambulance bhej raha hoon.",
+        "command": "pin confirm karke bhejo"
+      },
+      {
+        "t": 21,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Wo hosh mein hai?",
+        "speak": "Wo hosh mein hai?"
+      },
+      {
+        "t": 23,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.9,
+        "text": "Haan, bol raha hai, pair se khoon nikal raha hai",
+        "speak": "Haan, bol raha hai, pair se khoon nikal raha hai",
+        "command": "crew offline"
+      },
+      {
+        "t": 28,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Sorry, galti se bola. Accident Vatva mein hua, GIDC gate number 2 ke saamne",
+        "speak": "Sorry, galti se bola. Accident Vatva mein hua, GIDC gate number 2 ke saamne"
+      },
+      {
+        "t": 33,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Samajh gaya, gaadi ko naya location bhej raha hoon.",
+        "speak": "Samajh gaya, gaadi ko naya location bhej raha hoon."
+      }
+    ]
   }
 ]

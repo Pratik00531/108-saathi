@@ -271,3 +271,57 @@ button.big { padding: 10px 16px; font-size: 15px; }
 .stream-pill.connected i { background: var(--green); }
 .stream-pill.reconnecting i { background: var(--amber); }
 .stream-pill.fallback i, .stream-pill.error i { background: var(--signal); }
+
+/* --- Location & crew handoff (simulated) --- */
+.side-tabs { display: flex; gap: 6px; }
+.side-tabs button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.handoff { display: flex; flex-direction: column; gap: 10px; }
+.demo-flag { font-size: 12px; font-weight: 700; color: var(--signal); border: 1px dashed var(--signal); padding: 4px 8px; border-radius: 4px; }
+.loc-map { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; cursor: crosshair; background: #eef1ee; }
+.map-hint { font-size: 12px; color: var(--muted); }
+.claims { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.claim { font-size: 14px; border-left: 4px solid var(--unknown); padding-left: 8px; }
+.claim.caller { border-color: var(--blue); }
+.claim.incident { border-color: var(--signal); }
+.claim.unsure { border-color: var(--amber); }
+.claim q { display: block; color: var(--ink-soft); font-size: 13px; }
+.why { display: block; font-size: 12px; color: #8a5a00; }
+.loc-ask { font-size: 13px; background: #fff7df; padding: 4px 8px; border-radius: 4px; }
+.loc-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.proposal { border: 2px solid var(--amber); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: #fffaf0; }
+.handoff-status { font-weight: 700; padding: 8px 10px; border-radius: 4px; background: var(--console-deep); }
+.handoff-status.acked { background: #dff1e6; color: var(--green); }
+.handoff-status.awaiting_ack, .handoff-status.crew_offline { background: #fff1cc; color: #7a5300; }
+.handoff-status.crew_offline_stale { background: #fbe0de; color: var(--signal); }
+.crew { border: 1px solid var(--ink); border-radius: 10px; padding: 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.crew.offline { opacity: 0.75; border-style: dashed; }
+.crew-head { display: flex; justify-content: space-between; align-items: center; }
+.handoff-log { font-size: 12px; }
+
+/* --- Care-first: read-now script --- */
+.read-now { border: 2px solid var(--ink); border-radius: 8px; padding: 12px 14px; margin: 6px 0 14px; background: #fffdf5; animation: arrive 0.3s ease-out; }
+.read-now.recheck { border-color: var(--amber); }
+.read-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.read-text { font-size: 22px; font-weight: 800; line-height: 1.35; margin: 4px 0 6px; }
+.read-en { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.alert.worse { background: var(--signal); color: #fff; border-color: var(--signal); font-size: 16px; }
+.alert.worse .fine { color: #ffe1de; }
+/* compact location strip after dispatch */
+.handoff.compact { gap: 6px; }
+.loc-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 6px; background: var(--console-deep); font-size: 14px; }
+.loc-strip.acked { background: #dff1e6; }
+.loc-strip.awaiting_ack, .loc-strip.crew_offline { background: #fff1cc; }
+.loc-strip.crew_offline_stale { background: #fbe0de; }
+.loc-strip .where { font-weight: 800; }
+.loc-strip .st { font-weight: 700; }
+.loc-strip button { margin-left: auto; padding: 3px 8px; font-size: 12px; }
+.crew-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.crew-row button { padding: 3px 8px; font-size: 12px; }
+.loc-map { max-height: 240px; }
+.alert.escalate { align-items: flex-start; }
+.alert.escalate q { font-style: italic; }
+.esc-ask { font-size: 18px; font-weight: 800; margin-top: 6px; }
+.alert.escalate .primary { background: #fff; color: var(--signal); border-color: #fff; }
+.uncertain-change { background: #fff1cc; border-left: 4px solid var(--amber); }
+.check-caller { display: flex; gap: 6px; align-items: center; width: 100%; }
+.voice-tag { display: block; font-size: 11px; color: var(--muted); font-style: italic; }
