@@ -4,9 +4,9 @@ import { createAsrAdapter, selectStreamingProvider, VOCABULARY_KEYTERMS } from '
 const DEFAULT_MAX_PENDING_FRAMES = 64;
 const MAX_FRAME_BYTES = 128 * 1024;
 
-function isOriginAllowed(req, allowedOrigins) {
+function isOriginAllowed(req, allowedOrigins, requireOrigin = false) {
   const rawOrigin = req.headers?.origin;
-  if (!rawOrigin) return true;
+  if (!rawOrigin) return !requireOrigin;
   let originUrl;
   try {
     originUrl = new URL(rawOrigin);
@@ -42,6 +42,10 @@ export function attachStreamGateway(httpServer, options = {}) {
   const maxTotalConnections = options.maxTotalConnections ?? Number(env.WS_MAX_TOTAL_CONN || 25);
   const getClientIp = options.getClientIp || ((req) => req.socket?.remoteAddress || 'unknown');
   const consumeDailyQuota = options.consumeDailyQuota || null;
+  const requireOrigin =
+    options.requireOrigin !== undefined
+      ? Boolean(options.requireOrigin)
+      : env.NODE_ENV === 'production' && env.ALLOW_NON_BROWSER_WS !== 'true';
   const allowDebugCommands =
     options.allowDebugCommands !== undefined
       ? Boolean(options.allowDebugCommands)
@@ -65,7 +69,7 @@ export function attachStreamGateway(httpServer, options = {}) {
     const url = new URL(req.url || '/', 'http://localhost');
     if (url.pathname !== path) return;
 
-    if (!isOriginAllowed(req, allowedOrigins)) {
+    if (!isOriginAllowed(req, allowedOrigins, requireOrigin)) {
       rejectUpgrade(socket, '403 Forbidden');
       return;
     }

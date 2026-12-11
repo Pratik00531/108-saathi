@@ -79,7 +79,7 @@ describe('Audit security & reliability hardening', () => {
     expect(tracker.consumeFinal()).toBeNull();
   });
 
-  it('blocks evil cross-origin WebSocket upgrades with 403', async () => {
+  it('blocks evil and missing-Origin WebSocket upgrades with 403 in production', async () => {
     const httpServer = createServer((_, res) => res.end('ok'));
     const gateway = attachStreamGateway(httpServer, { path: '/ws/stream', env: { NODE_ENV: 'production' } });
     await new Promise<void>((r) => httpServer.listen(0, '127.0.0.1', () => r()));
@@ -89,12 +89,19 @@ describe('Audit security & reliability hardening', () => {
     });
 
     const { port } = httpServer.address() as AddressInfo;
-    const statusCode = await new Promise<number>((resolve) => {
+    const evilStatus = await new Promise<number>((resolve) => {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/stream`, { origin: 'https://evil.example' });
       ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
       ws.on('error', () => undefined);
     });
-    expect(statusCode).toBe(403);
+    expect(evilStatus).toBe(403);
+
+    const missingOriginStatus = await new Promise<number>((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/stream`);
+      ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+      ws.on('error', () => undefined);
+    });
+    expect(missingOriginStatus).toBe(403);
   });
 
   it('enforces maxConnectionsPerIp and shared daily quota on /ws/stream', async () => {
@@ -158,7 +165,7 @@ describe('Audit security & reliability hardening', () => {
     });
 
     const { port } = httpServer.address() as AddressInfo;
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/stream`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/stream`, { origin: `http://127.0.0.1:${port}` });
     const msgs: Array<{ type: string; code?: string; droppedFrames?: number }> = [];
     ws.on('message', (raw) => msgs.push(JSON.parse(raw.toString())));
     await new Promise<void>((r) => ws.on('open', () => r()));
@@ -183,8 +190,8 @@ describe('Audit security & reliability hardening', () => {
     expect(bp[bp.length - 1].droppedFrames).toBeGreaterThan(0);
   });
 
-  it('extracts per-client IP behind proxy and rate-limits /api/extract per client IP', async () => {
-    const fakeReq = { headers: { 'x-forwarded-for': '203.0.113.10, 10.0.0.1' }, socket: { remoteAddress: '10.0.0.1' } } as unknown as IncomingMessage;
+  it('uses rightmost X-Forwarded-For IP so spoofed leftmost IPs cannot bypass per-IP rate limits', async () => {
+    const fakeReq = { headers: { 'x-forwarded-for': '1.2.3.4, 203.0.113.10' }, socket: { remoteAddress: '10.0.0.1' } } as unknown as IncomingMessage;
     expect(getClientIp(fakeReq, {})).toBe('203.0.113.10');
 
     const { server, gateway } = createAppServer({ env: { NODE_ENV: 'production' }, rateLimitPerMin: 2 });
@@ -198,10 +205,11 @@ describe('Audit security & reliability hardening', () => {
     const base = `http://127.0.0.1:${port}/api/extract`;
     const body = JSON.stringify({ line: { id: 'l1', text: 'accident hua hai' } });
 
-    const r1 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.1' }, body });
-    const r2 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.1' }, body });
-    const r3 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.1' }, body });
-    const rOtherIp = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.2' }, body });
+    // Attacker rotates spoofed leftmost IP while proxy appends the real client IP on the right
+    const r1 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.1, 198.51.100.1' }, body });
+    const r2 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.2, 198.51.100.1' }, body });
+    const r3 = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.3, 198.51.100.1' }, body });
+    const rOtherIp = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '9.9.9.3, 198.51.100.2' }, body });
 
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);

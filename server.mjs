@@ -78,11 +78,10 @@ export function getClientIp(req, env = process.env) {
   if (env.TRUST_PROXY !== 'false') {
     const xff = req.headers?.['x-forwarded-for'];
     if (typeof xff === 'string' && xff.trim()) {
-      const first = xff.split(',')[0].trim();
-      if (first) return first;
+      const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last) return last;
     }
-    const cfIp = req.headers?.['cf-connecting-ip'];
-    if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
   }
   return req.socket?.remoteAddress || 'unknown';
 }
