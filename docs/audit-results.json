@@ -1,0 +1,613 @@
+{
+  "generatedAt": "2026-12-05T14:12:05.817Z",
+  "nodeVersion": "v24.22.3",
+  "tier1_simulated_pipeline": {
+    "label": "SIMULATED_LOCAL_WS_AND_EXTRACTOR_ONLY (NO REAL AUDIO OR CLOUD ASR)",
+    "wsLocalFirstInterimMs": {
+      "count": 19,
+      "p50": 20,
+      "p95": 60,
+      "p99": 60,
+      "mean": 22.05
+    },
+    "localCardExtractAndValidateMs": {
+      "count": 19,
+      "p50": 1.55,
+      "p95": 5.69,
+      "p99": 5.69,
+      "mean": 2.12
+    }
+  },
+  "tier2_prerecorded_real_audio": {
+    "elevenlabs_realtime_ws": {
+      "tested": true,
+      "clips": [
+        {
+          "file": "public/audio/hinglish-accident/01.mp3",
+          "label": "Hinglish panicked crash",
+          "audioDurationMs": 3440,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479896682,
+            "t_serverReceivedMs": 1796479896686,
+            "t_asrSentMs": 1796479897095,
+            "t_firstInterimMs": 1796479899267,
+            "t_wsLastChunkSentMs": 1796479900437,
+            "t_finalTranscriptMs": 1796479900756,
+            "t_extractedValidatedMs": 1796479900758
+          },
+          "firstInterimFromAudioStartMs": 2585,
+          "speechEndToFinalMs": 319,
+          "speechEndToCardMs": 321,
+          "werVsRef": 1.25,
+          "expectedFields": [
+            "incident=accident",
+            "patients=1"
+          ],
+          "extractedFields": [
+            "incident=accident",
+            "patients=1"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "भैया, जल्दी आओ। Accident हो गया। मेरे पापा bike से गिर गए।"
+        },
+        {
+          "file": "public/audio/hinglish-accident/02.mp3",
+          "label": "Hindi heavy bleeding",
+          "audioDurationMs": 2800,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479901228,
+            "t_serverReceivedMs": 1796479901228,
+            "t_asrSentMs": 1796479901620,
+            "t_firstInterimMs": 1796479903830,
+            "t_wsLastChunkSentMs": 1796479904159,
+            "t_finalTranscriptMs": 1796479904520,
+            "t_extractedValidatedMs": 1796479904522
+          },
+          "firstInterimFromAudioStartMs": 2602,
+          "speechEndToFinalMs": 361,
+          "speechEndToCardMs": 363,
+          "werVsRef": 1.4,
+          "expectedFields": [
+            "bleeding=heavy"
+          ],
+          "extractedFields": [
+            "bleeding=heavy"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "सर से बहुत खून निकल रहा है, रुक नहीं रहा।"
+        },
+        {
+          "file": "public/audio/hinglish-accident/04.mp3",
+          "label": "Naroda landmark breathing heavy",
+          "audioDurationMs": 4720,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479905002,
+            "t_serverReceivedMs": 1796479905003,
+            "t_asrSentMs": 1796479905462,
+            "t_firstInterimMs": 1796479907430,
+            "t_wsLastChunkSentMs": 1796479910154,
+            "t_finalTranscriptMs": 1796479910472,
+            "t_extractedValidatedMs": 1796479910473
+          },
+          "firstInterimFromAudioStartMs": 2428,
+          "speechEndToFinalMs": 318,
+          "speechEndToCardMs": 319,
+          "werVsRef": 1.4,
+          "expectedFields": [
+            "location=Naroda · petrol pump ke peeche · Ram mandir wali gali"
+          ],
+          "extractedFields": [
+            "location=Naroda · petrol pump के पीछे · राम मंदिर वाली गली"
+          ],
+          "fieldRecallPct": 0,
+          "hypText": "नरोडा में, petrol pump के पीछे, राम मंदिर वाली गली।"
+        },
+        {
+          "file": "public/audio/gujarati-labour/01.mp3",
+          "label": "Gujarati labour pain",
+          "audioDurationMs": 3840,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479910939,
+            "t_serverReceivedMs": 1796479910939,
+            "t_asrSentMs": 1796479911344,
+            "t_firstInterimMs": 1796479913549,
+            "t_wsLastChunkSentMs": 1796479915141,
+            "t_finalTranscriptMs": 1796479915531,
+            "t_extractedValidatedMs": 1796479915531
+          },
+          "firstInterimFromAudioStartMs": 2610,
+          "speechEndToFinalMs": 390,
+          "speechEndToCardMs": 390,
+          "werVsRef": 1.647,
+          "expectedFields": [
+            "incident=labour",
+            "patients=1"
+          ],
+          "extractedFields": [
+            "incident=labour",
+            "patients=1"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "Hello, मेरी पत्नी ने delivery नो दुखावों शुरू थे हो छे। तो आप उनको दुखावों का इलाज कर सकते हो?"
+        },
+        {
+          "file": "public/audio/noisy-cardiac/03.mp3",
+          "label": "Hindi crying unconscious",
+          "audioDurationMs": 3120,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479915997,
+            "t_serverReceivedMs": 1796479915998,
+            "t_asrSentMs": 1796479916410,
+            "t_firstInterimMs": 1796479918579,
+            "t_wsLastChunkSentMs": 1796479919403,
+            "t_finalTranscriptMs": 1796479919789,
+            "t_extractedValidatedMs": 1796479919790
+          },
+          "firstInterimFromAudioStartMs": 2582,
+          "speechEndToFinalMs": 386,
+          "speechEndToCardMs": 387,
+          "werVsRef": 1.375,
+          "expectedFields": [
+            "incident=fall",
+            "conscious=no"
+          ],
+          "extractedFields": [
+            "incident=fall",
+            "conscious=no"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "आप वो गिर गए, बेहोश हो गए हैं।"
+        },
+        {
+          "file": "public/audio/english-choking/01.mp3",
+          "label": "Indian English choking",
+          "audioDurationMs": 4240,
+          "ok": true,
+          "engine": "ElevenLabs scribe_v2_realtime",
+          "notice": null,
+          "stageTimestamps": {
+            "t_wsFirstChunkSentMs": 1796479920274,
+            "t_serverReceivedMs": 1796479920275,
+            "t_asrSentMs": 1796479920674,
+            "t_firstInterimMs": 1796479922868,
+            "t_wsLastChunkSentMs": 1796479924957,
+            "t_finalTranscriptMs": 1796479925287,
+            "t_extractedValidatedMs": 1796479925345
+          },
+          "firstInterimFromAudioStartMs": 2594,
+          "speechEndToFinalMs": 330,
+          "speechEndToCardMs": 388,
+          "werVsRef": 0,
+          "expectedFields": [
+            "incident=choking",
+            "patients=1",
+            "breathing=difficult"
+          ],
+          "extractedFields": [
+            "incident=choking",
+            "patients=1",
+            "breathing=difficult"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "Please help. A man is choking in our restaurant. He can't breathe properly."
+        }
+      ],
+      "summary": {
+        "firstInterimFromAudioStartMs": {
+          "count": 6,
+          "p50": 2585,
+          "p95": 2610,
+          "p99": 2610,
+          "mean": 2566.83
+        },
+        "speechEndToFinalMs": {
+          "count": 6,
+          "p50": 330,
+          "p95": 390,
+          "p99": 390,
+          "mean": 350.67
+        },
+        "speechEndToCardMs": {
+          "count": 6,
+          "p50": 363,
+          "p95": 390,
+          "p99": 390,
+          "mean": 361.33
+        }
+      }
+    },
+    "elevenlabs_batch_rest": {
+      "tested": true,
+      "clips": [
+        {
+          "file": "public/audio/hinglish-accident/01.mp3",
+          "label": "Hinglish panicked crash",
+          "audioDurationMs": 3440,
+          "ok": true,
+          "restInferenceLatencyMs": 1104,
+          "legacyTotalWith900msWaitMs": 2005,
+          "extractMs": 1,
+          "detectedLang": "hin",
+          "werVsRef": 1.25,
+          "expectedFields": [
+            "incident=accident",
+            "patients=1"
+          ],
+          "extractedFields": [
+            "incident=accident",
+            "patients=1"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "भैया जल्दी आओ accident हो गया। मेरे पापा bike से गिर गए"
+        },
+        {
+          "file": "public/audio/hinglish-accident/02.mp3",
+          "label": "Hindi heavy bleeding",
+          "audioDurationMs": 2800,
+          "ok": true,
+          "restInferenceLatencyMs": 725,
+          "legacyTotalWith900msWaitMs": 1652.91,
+          "extractMs": 27.91,
+          "detectedLang": "ind",
+          "werVsRef": 0.1,
+          "expectedFields": [
+            "bleeding=heavy"
+          ],
+          "extractedFields": [
+            "bleeding=heavy"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "Sir se bahut khoon nikal raha hai, ruk nahi raha"
+        },
+        {
+          "file": "public/audio/hinglish-accident/04.mp3",
+          "label": "Naroda landmark breathing heavy",
+          "audioDurationMs": 4720,
+          "ok": true,
+          "restInferenceLatencyMs": 1507,
+          "legacyTotalWith900msWaitMs": 2426.66,
+          "extractMs": 19.66,
+          "detectedLang": "hin",
+          "werVsRef": 1.3,
+          "expectedFields": [
+            "location=Naroda · petrol pump ke peeche · Ram mandir wali gali"
+          ],
+          "extractedFields": [
+            "location=Naroda · petrol pump के पीछे राम मंदिर वाली गली"
+          ],
+          "fieldRecallPct": 0,
+          "hypText": "Naroda में petrol pump के पीछे राम मंदिर वाली गली"
+        },
+        {
+          "file": "public/audio/gujarati-labour/01.mp3",
+          "label": "Gujarati labour pain",
+          "audioDurationMs": 3840,
+          "ok": true,
+          "restInferenceLatencyMs": 732,
+          "legacyTotalWith900msWaitMs": 1644.3,
+          "extractMs": 12.3,
+          "detectedLang": "eng",
+          "werVsRef": 1,
+          "expectedFields": [
+            "incident=labour",
+            "patients=1"
+          ],
+          "extractedFields": [
+            "patients=1"
+          ],
+          "fieldRecallPct": 50,
+          "hypText": "Hello, meri patni ne delivery no dukhaho shuru thayu chhe."
+        },
+        {
+          "file": "public/audio/noisy-cardiac/03.mp3",
+          "label": "Hindi crying unconscious",
+          "audioDurationMs": 3120,
+          "ok": true,
+          "restInferenceLatencyMs": 738,
+          "legacyTotalWith900msWaitMs": 1640.29,
+          "extractMs": 2.29,
+          "detectedLang": "hin",
+          "werVsRef": 1.375,
+          "expectedFields": [
+            "incident=fall",
+            "conscious=no"
+          ],
+          "extractedFields": [
+            "incident=fall",
+            "conscious=no"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "अब्बू गिर गए, बेहोश हो गए हैं।"
+        },
+        {
+          "file": "public/audio/english-choking/01.mp3",
+          "label": "Indian English choking",
+          "audioDurationMs": 4240,
+          "ok": true,
+          "restInferenceLatencyMs": 671,
+          "legacyTotalWith900msWaitMs": 1575.69,
+          "extractMs": 4.69,
+          "detectedLang": "eng",
+          "werVsRef": 0,
+          "expectedFields": [
+            "incident=choking",
+            "patients=1",
+            "breathing=difficult"
+          ],
+          "extractedFields": [
+            "incident=choking",
+            "patients=1",
+            "breathing=difficult"
+          ],
+          "fieldRecallPct": 100,
+          "hypText": "Please help. A man is choking in our restaurant. He can't breathe properly"
+        }
+      ],
+      "summary": {
+        "restInferenceMs": {
+          "count": 6,
+          "p50": 732,
+          "p95": 1507,
+          "p99": 1507,
+          "mean": 912.83
+        },
+        "legacyWith900msVadWaitMs": {
+          "count": 6,
+          "p50": 1632,
+          "p95": 2407,
+          "p99": 2407,
+          "mean": 1812.83
+        }
+      }
+    },
+    "sarvam_ai": {
+      "tested": false,
+      "status": "untested_no_credentials",
+      "reason": "SARVAM_API_KEY not configured in environment"
+    },
+    "deepgram_nova3": {
+      "tested": false,
+      "status": "untested_no_credentials",
+      "reason": "DEEPGRAM_API_KEY not configured in environment"
+    },
+    "google_stt_v2": {
+      "tested": false,
+      "status": "untested_no_credentials",
+      "reason": "GOOGLE_APPLICATION_CREDENTIALS not configured"
+    },
+    "azure_speech": {
+      "tested": false,
+      "status": "untested_no_credentials",
+      "reason": "AZURE_SPEECH_KEY not configured"
+    }
+  },
+  "tier3_live_microphone": {
+    "status": "not_executed_headless_environment",
+    "note": "Cannot capture live physical microphone audio in headless CLI automation; live browser instrumentation is active in StreamCallClient + StreamingIntelligenceSession via PipelineStageTrace."
+  },
+  "vad_acoustic_audit": [
+    {
+      "profile": "normal_speech_450hz",
+      "expectActive": true,
+      "detected": true,
+      "activeFrames": 8,
+      "totalFrames": 8,
+      "passed": true
+    },
+    {
+      "profile": "male_fundamental_130hz",
+      "expectActive": true,
+      "detected": true,
+      "activeFrames": 8,
+      "totalFrames": 8,
+      "passed": true
+    },
+    {
+      "profile": "whispered_speech_low_amp_high_zcr",
+      "expectActive": true,
+      "detected": true,
+      "activeFrames": 8,
+      "totalFrames": 8,
+      "passed": true
+    },
+    {
+      "profile": "distressed_crying_gasp_500hz",
+      "expectActive": true,
+      "detected": true,
+      "activeFrames": 8,
+      "totalFrames": 8,
+      "passed": true
+    },
+    {
+      "profile": "traffic_rumble_95hz_only",
+      "expectActive": false,
+      "detected": false,
+      "activeFrames": 0,
+      "totalFrames": 8,
+      "passed": true
+    },
+    {
+      "profile": "speech_plus_traffic_6db",
+      "expectActive": true,
+      "detected": true,
+      "activeFrames": 8,
+      "totalFrames": 8,
+      "passed": true
+    }
+  ],
+  "heldout_evaluation": {
+    "totalCases": 18,
+    "passedCases": 18,
+    "fieldAccuracyPct": 100,
+    "falsePositives": 0,
+    "missedNegationCases": 0,
+    "correctionAccuracyPct": 100,
+    "severityErrors": {
+      "P0_LIFE_THREATENING": 0,
+      "P1_DISPATCH_DELAY": 0,
+      "P2_TRIAGE_DEGRADATION": 0,
+      "P3_LOW_IMPACT": 0
+    },
+    "cases": [
+      {
+        "id": "ho-01-gu-saurashtra-bleed",
+        "number": 1,
+        "category": "gujarati_dialect",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-02-gu-surat-dialect",
+        "number": 2,
+        "category": "gujarati_dialect",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-03-gu-uncertainty",
+        "number": 3,
+        "category": "epistemic_uncertainty",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-04-hi-unseen-cardiac",
+        "number": 4,
+        "category": "unseen_hinglish",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-05-hi-unseen-choking",
+        "number": 5,
+        "category": "unseen_hinglish",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-06-negation-unconscious",
+        "number": 6,
+        "category": "negation_trap",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-07-negation-heart",
+        "number": 7,
+        "category": "negation_trap",
+        "severity": "P2_TRIAGE_DEGRADATION",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-08-delayed-correction",
+        "number": 8,
+        "category": "delayed_correction",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-09-ambiguous-location",
+        "number": 9,
+        "category": "ambiguous_location",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-10-interim-revision-critical",
+        "number": 10,
+        "category": "interim_revision",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-11-noisy-partial-dropout",
+        "number": 11,
+        "category": "unseen_hinglish",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-12-overlapping-dispatcher-trap",
+        "number": 12,
+        "category": "overlapping_speech",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-13-gu-roman-mixed",
+        "number": 13,
+        "category": "gujarati_dialect",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-14-spoken-digits-gujarati",
+        "number": 14,
+        "category": "gujarati_dialect",
+        "severity": "P3_LOW_IMPACT",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-15-burn-hindi-mix",
+        "number": 15,
+        "category": "unseen_hinglish",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-16-negation-bleeding-only",
+        "number": 16,
+        "category": "negation_trap",
+        "severity": "P2_TRIAGE_DEGRADATION",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-17-hedged-pata-nahi",
+        "number": 17,
+        "category": "epistemic_uncertainty",
+        "severity": "P0_LIFE_THREATENING",
+        "passed": true,
+        "failures": []
+      },
+      {
+        "id": "ho-18-multi-patient-gu",
+        "number": 18,
+        "category": "gujarati_dialect",
+        "severity": "P1_DISPATCH_DELAY",
+        "passed": true,
+        "failures": []
+      }
+    ]
+  }
+}

@@ -308,5 +308,111 @@
         "speak": "My number is nine eight two four zero, one two three four five."
       }
     ]
+  },
+  {
+    "id": "correction-uncertainty",
+    "title": "Hinglish – address correction & breathing uncertainty",
+    "description": "Caller corrects Maninagar to Isanpur and retracts breathing certainty (remains UNKNOWN until verified).",
+    "caller": "son, 20s, hurried and unsure",
+    "noise": 0.02,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "108, aapki kya emergency hai?",
+        "speak": "एक सौ आठ, आपकी क्या इमरजेंसी है?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Mere papa gir gaye hain, behosh hain",
+        "speak": "मेरे पापा गिर गए हैं, बेहोश हैं।"
+      },
+      {
+        "t": 7,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.88,
+        "text": "Mere papa saans le rahe hain... nahi, mujhe pata nahi chal raha",
+        "speak": "मेरे पापा सांस ले रहे हैं... नहीं, मुझे पता नहीं चल रहा।"
+      },
+      {
+        "t": 12,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Aap kis area mein hain?",
+        "speak": "आप किस एरिया में हैं?"
+      },
+      {
+        "t": 14,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.91,
+        "text": "Hum Maninagar mein hain... sorry, actually Isanpur mein hain, BRTS bus stand ke paas",
+        "speak": "हम मणिनगर में हैं... सॉरी, एक्चुअली ईसनपुर में हैं, बीआरटीएस बस स्टैंड के पास।"
+      },
+      {
+        "t": 20,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.9,
+        "text": "Khoon nahi nikal raha, mera number 9898011223 hai",
+        "speak": "खून नहीं निकल रहा, मेरा नंबर नौ आठ नौ आठ शून्य एक एक दो दो तीन है।"
+      }
+    ]
+  },
+  {
+    "id": "multilingual-multi-patient",
+    "title": "HI+GU+EN mixed – multi-patient highway crash",
+    "description": "Code-mixed Hindi-Gujarati-English highway crash with 3 injured patients and overlapping dispatcher check.",
+    "caller": "bystander, 30s, speaking fast",
+    "noise": 0.04,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "mix",
+        "confidence": 1,
+        "text": "108 emergency, location aur patients bataiye",
+        "speak": "एक सौ आठ इमरजेंसी, लोकेशन और पेशेंट्स बताइए।"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.88,
+        "text": "Highway par car accident thayo chhe, teen log ghayal chhe",
+        "speak": "हाईवे पर कार एक्सीडेंट थयो छे, तीन लोग घायल छे।"
+      },
+      {
+        "t": 8,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.86,
+        "text": "Ek behosh chhe pan shwaas le chhe, bahut khoon nikal raha hai",
+        "speak": "एक बेहोश छे पण श्वास ले छे, बहुत खून निकल रहा है।"
+      },
+      {
+        "t": 13,
+        "speaker": "dispatcher",
+        "lang": "en",
+        "confidence": 1,
+        "text": "Confirm exact highway landmark",
+        "speak": "Confirm exact highway landmark."
+      },
+      {
+        "t": 15,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.89,
+        "text": "Sarkhej SG Highway, Zydus Hospital char rasta paase",
+        "speak": "सरखेज एसजी हाईवे, ज़ायडस हॉस्पिटल चार रस्ता पासे।"
+      }
+    ]
   }
 ]

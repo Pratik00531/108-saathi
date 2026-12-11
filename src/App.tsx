@@ -1,34 +1,52 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { caseReducer, initialCase } from './engine/caseState';
 import { callerLanguage, computeAskNext, computeUrgency, matchProtocols } from './engine/decisions';
-import type { FieldKey, ProtocolCard, TranscriptLine } from './engine/types';
+import { StreamingIntelligenceSession } from './engine/streamingPipeline';
+import type { FieldKey, ProtocolCard, StreamingTelemetry, TranscriptLine } from './engine/types';
 import { FIELD_KEYS } from './engine/types';
 import { DEMO_CALLS } from './data/demoCalls';
 import libraryJson from './data/protocol-library.json';
-import { Transcript } from './components/Transcript';
+import { Transcript, type LiveSpeech } from './components/Transcript';
 import { DispatchCard } from './components/DispatchCard';
 import { Icon } from './components/Icon';
 import { AskNextPanel, ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
 import { speechSupported, startRecogniser, type Recogniser } from './voice/speech';
 import { CallAudio, loadManifest, wait, type AudioManifest } from './voice/callAudio';
-import { startUtteranceRecorder, toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
-import type { LiveSpeech } from './components/Transcript';
+import { StreamCallClient } from './voice/streamClient';
+import { toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
 import type { DemoLine } from './data/demoCalls';
 
 const LIBRARY = libraryJson as ProtocolCard[];
-let lineCounter = 0;
 const sttCache = new Map<string, Promise<EngineResult>>();
 const QUICK = ['khoon confirm', 'saans nahi', 'location confirm', 'card padho', 'step ho gaya', 'urgency critical'];
 
+const INITIAL_TELEMETRY: StreamingTelemetry = {
+  provider: 'local',
+  connectionState: 'idle',
+  chunkMs: 100,
+  firstInterimMs: null,
+  firstFinalMs: null,
+  firstFieldMs: null,
+  speechEndToCardMs: [],
+  droppedFrames: 0,
+  reconnects: 0,
+};
+
 export default function App() {
   const [state, dispatch] = useReducer(caseReducer, undefined, () => initialCase());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   const [demoId, setDemoId] = useState(DEMO_CALLS[0].id);
   const [demoOpen, setDemoOpen] = useState(false);
   const [speakAloud, setSpeakAloud] = useState(true);
   const [running, setRunning] = useState<'none' | 'demo' | 'mic'>('none');
   const [live, setLive] = useState<LiveSpeech | null>(null);
   const [stt, setStt] = useState<string | null>(null);
+  const [streamProvider, setStreamProvider] = useState<string>('local-stream-sim');
+  const [llmExtractor, setLlmExtractor] = useState(false);
+  const [telemetry, setTelemetry] = useState<StreamingTelemetry>(INITIAL_TELEMETRY);
   const [cmd, setCmd] = useState('');
   const [feedback, setFeedback] = useState('');
   const [cmdListening, setCmdListening] = useState(false);
@@ -37,6 +55,16 @@ export default function App() {
   const audio = useRef<CallAudio | null>(null);
   const runId = useRef(0);
   const [manifest, setManifest] = useState<AudioManifest | null>(null);
+
+  const sessionRef = useRef<StreamingIntelligenceSession | null>(null);
+  if (!sessionRef.current) {
+    sessionRef.current = new StreamingIntelligenceSession({
+      dispatch,
+      getState: () => stateRef.current,
+      enableLlmDelta: false,
+      onTelemetry: setTelemetry,
+    });
+  }
 
   useEffect(() => {
     loadManifest().then(setManifest);
@@ -62,11 +90,23 @@ export default function App() {
     fetch('/api/config')
       .then((r) => r.json())
       .then((c) => {
-        setLlmMsg(c.message);
+        setLlmMsg(c.message || '');
         setStt(c.stt ?? null);
+        if (c.streamingProvider) setStreamProvider(c.streamingProvider);
+        const llmOn = Boolean(c.llmExtractor);
+        setLlmExtractor(llmOn);
+        sessionRef.current?.setLlmDeltaEnabled(llmOn);
       })
       .catch(() => setLlmMsg('Running on built-in language rules. No AI key set.'));
   }, []);
+
+  // Stamp card render timestamp on committed transcript lines for 10-stage latency tracing
+  useEffect(() => {
+    const last = state.lines[state.lines.length - 1];
+    if (last?.utteranceId) {
+      sessionRef.current?.markCardRendered(last.utteranceId, Date.now());
+    }
+  }, [state.lines]);
 
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
   const ask = useMemo(() => computeAskNext(state), [state]);
@@ -75,10 +115,6 @@ export default function App() {
   const level = state.urgencyOverride ?? urgency.level;
 
   const lastCallerLang = useRef<TranscriptLine['lang'] | undefined>(undefined);
-  const addLine = (l: Omit<TranscriptLine, 'id'>) => {
-    if (l.speaker === 'caller' && l.confidence >= 0.6) lastCallerLang.current = l.lang;
-    dispatch({ type: 'ADD_LINE', line: { ...l, id: `line-${lineCounter++}` } });
-  };
 
   const stopAll = () => {
     runId.current++;
@@ -95,17 +131,30 @@ export default function App() {
   const newCall = () => {
     stopAll();
     lastCallerLang.current = undefined;
+    sessionRef.current?.reset(streamProvider);
     dispatch({ type: 'RESET' });
     setFeedback('');
   };
 
-  /** Shows words as they are spoken, like live captions. Resolves when the line is fully shown. */
-  const caption = (l: DemoLine, seconds: number, run: number) => {
+  /** Shows words as they are spoken and incrementally extracts stable caller clauses. */
+  const caption = (l: DemoLine, seconds: number, run: number, lineIdx: number, speechStartedAtMs: number) => {
     const words = l.text.split(/\s+/);
     const step = (seconds * 1000) / Math.max(words.length, 1);
     words.forEach((_, k) => {
       const t = window.setTimeout(() => {
-        if (runId.current === run) setLive({ speaker: l.speaker, text: words.slice(0, k + 1).join(' '), phase: 'speaking' });
+        if (runId.current !== run) return;
+        const partial = words.slice(0, k + 1).join(' ');
+        setLive({ speaker: l.speaker, text: partial, phase: 'speaking' });
+        if (l.speaker === 'caller' && l.confidence >= 0.6) {
+          sessionRef.current?.handleInterim({
+            utteranceId: `demo-${run}-${lineIdx}`,
+            speaker: l.speaker,
+            text: partial,
+            lang: l.lang,
+            confidence: l.confidence,
+            speechStartedAtMs,
+          });
+        }
       }, k * step);
       timers.current.push(t);
     });
@@ -132,6 +181,8 @@ export default function App() {
     const call = DEMO_CALLS.find((c) => c.id === id)!;
     const run = ++runId.current;
     setRunning('demo');
+    sessionRef.current?.reset('demo-stream');
+    sessionRef.current?.setConnectionState('connected', 'demo-stream', 100);
     const files = manifest?.calls[call.id];
     const withAudio = speakAloud && files && files.length === call.lines.length && files.every(Boolean);
     const player = withAudio ? new CallAudio() : null;
@@ -147,32 +198,32 @@ export default function App() {
       const l = call.lines[i];
       const isCaller = l.speaker === 'caller';
       const t = (Date.now() - start) / 1000;
+      const lineStartMs = Date.now();
       const url = files?.[i] ? `/audio/${files[i]}` : null;
       const engine = url ? engineText(url, l) : null;
 
-      // 1. The person speaks; words appear as captions. Nothing is extracted yet.
       setLive({ speaker: l.speaker, text: '', phase: 'speaking' });
       if (player && url) {
         try {
           await player.play(url, {
             phone: isCaller,
             noise: isCaller ? (l.noise ?? call.noise) : call.noise * 0.25,
-            onStart: (sec) => caption(l, sec * 0.92, run),
+            onStart: (sec) => caption(l, sec * 0.92, run, i, lineStartMs),
           });
         } catch {
-          caption(l, 1.5, run);
+          caption(l, 1.5, run, i, lineStartMs);
           await wait(1500);
         }
       } else {
         const sec = Math.max(1.2, l.text.split(/\s+/).length * 0.38);
-        caption(l, sec, run);
+        caption(l, sec, run, i, lineStartMs);
         await wait(sec * 1000);
       }
       if (runId.current !== run) return;
 
-      // 2. Only after they finish: transcribe, then the line is committed and the tag updates.
+      const speechEndedAtMs = Date.now();
       let text = l.text;
-      let lang = l.lang;
+      let lineLang = l.lang;
       let confidence = l.confidence;
       let engineName: string | undefined;
       if (engine) {
@@ -181,8 +232,7 @@ export default function App() {
           const r = await engine;
           if (r.text) {
             text = r.text;
-            lang = r.lang;
-            // Demo noise is simulated on playback, so keep the lower of engine score and simulated line quality.
+            lineLang = r.lang;
             confidence = Math.min(r.confidence, l.confidence);
             engineName = r.engine;
           }
@@ -192,7 +242,13 @@ export default function App() {
         if (runId.current !== run) return;
       }
       setLive(null);
-      addLine({ ...l, t, text, lang, confidence, engine: engineName });
+      if (isCaller && confidence >= 0.6) lastCallerLang.current = lineLang;
+      await sessionRef.current?.handleFinal({
+        utteranceId: `demo-${run}-${i}`,
+        line: { ...l, t, text, lang: lineLang, confidence, engine: engineName, channel: l.speaker },
+        speechStartedAtMs: lineStartMs,
+        speechEndedAtMs,
+      });
       await wait(isCaller ? 300 : 450);
     }
     if (runId.current === run) {
@@ -201,51 +257,47 @@ export default function App() {
     }
   };
 
-  const startMic = async () => {
-    newCall();
-    callStart.current = Date.now();
-    const run = runId.current;
-
-    if (stt && typeof MediaRecorder !== 'undefined') {
-      // Real engine: each utterance is cut on silence and transcribed on the server.
-      let queue = Promise.resolve();
-      const r = await startUtteranceRecorder({
-        onSpeaking: (on) => on && setLive({ speaker: 'caller', text: '', phase: 'speaking' }),
-        onUtterance: (blob) => {
-          const at = (Date.now() - callStart.current) / 1000;
-          setLive({ speaker: 'caller', text: '', phase: 'transcribing' });
-          // No language hint: the engine detects Hindi, Gujarati, English or a mix for every utterance.
-          const job = transcribeAudio(blob, lastCallerLang.current);
-          queue = queue.then(async () => {
-            try {
-              const res = await job;
-              if (runId.current !== run || !res.text) return;
-              addLine({ t: at, speaker: 'caller', text: res.text, lang: res.lang, confidence: res.confidence, engine: res.engine });
-            } catch (e) {
-              setFeedback((e as Error).message);
-            } finally {
-              if (runId.current === run) setLive(null);
-            }
-          });
-        },
-        onError: (m) => setFeedback(m),
-      });
-      if (r) {
-        rec.current = r;
-        setRunning('mic');
-      }
-      return;
-    }
-
-    // Browser engine (Web Speech API).
-    // Browser engine (no key): it can only listen for one language, so it uses Hindi/Hinglish,
-    // and each line is labelled by the script it comes back in.
+  const startBrowserMic = (run: number) => {
+    let uttSeq = 0;
+    let uttStartMs = Date.now();
+    sessionRef.current?.setConnectionState('fallback', 'Browser speech', 100);
     const r = startRecogniser('hi-IN', true, {
       onFinal: (text, confidence) => {
+        if (runId.current !== run) return;
         setLive(null);
-        if (text) addLine({ t: (Date.now() - callStart.current) / 1000, speaker: 'caller', text, lang: toLang('', text), confidence, engine: 'Browser speech' });
+        const now = Date.now();
+        if (text) {
+          const detectedLang = toLang('', text);
+          if (confidence >= 0.6) lastCallerLang.current = detectedLang;
+          void sessionRef.current?.handleFinal({
+            utteranceId: `browser-${run}-${uttSeq++}`,
+            line: {
+              t: (now - callStart.current) / 1000,
+              speaker: 'caller',
+              text,
+              lang: detectedLang,
+              confidence,
+              engine: 'Browser speech',
+              channel: 'caller',
+            },
+            speechStartedAtMs: uttStartMs,
+            speechEndedAtMs: now,
+          });
+        }
+        uttStartMs = now;
       },
-      onInterim: (text) => setLive({ speaker: 'caller', text, phase: 'speaking' }),
+      onInterim: (text) => {
+        if (runId.current !== run) return;
+        setLive({ speaker: 'caller', text, phase: 'speaking' });
+        sessionRef.current?.handleInterim({
+          utteranceId: `browser-${run}-${uttSeq}`,
+          speaker: 'caller',
+          text,
+          lang: toLang('', text),
+          confidence: 0.78,
+          speechStartedAtMs: uttStartMs,
+        });
+      },
       onError: (m) => setFeedback(m),
       onEnd: () => setRunning('none'),
     });
@@ -253,6 +305,69 @@ export default function App() {
       rec.current = r;
       setRunning('mic');
     }
+  };
+
+  const startMic = async () => {
+    newCall();
+    callStart.current = Date.now();
+    const run = runId.current;
+
+    if (stt && typeof WebSocket !== 'undefined' && typeof AudioContext !== 'undefined') {
+      sessionRef.current?.reset(streamProvider);
+      const client = new StreamCallClient({
+        onStateChange: (connState, provider) => {
+          if (runId.current !== run) return;
+          sessionRef.current?.setConnectionState(connState, provider ?? streamProvider, 100);
+          if (connState === 'fallback' && speechSupported()) {
+            client.stop();
+            startBrowserMic(run);
+          }
+        },
+        onSpeaking: (on) => {
+          if (runId.current === run && on) setLive({ speaker: 'caller', text: '', phase: 'speaking' });
+        },
+        onPartial: (ev) => {
+          if (runId.current !== run) return;
+          setLive({ speaker: ev.speaker, text: ev.text, phase: 'speaking' });
+          sessionRef.current?.handleInterim({ ...ev, sourceType: 'live_microphone' });
+        },
+        onFinal: (ev) => {
+          if (runId.current !== run) return;
+          setLive(null);
+          if (ev.speaker === 'caller' && ev.confidence >= 0.6) lastCallerLang.current = ev.lang;
+          void sessionRef.current?.handleFinal({
+            utteranceId: ev.utteranceId,
+            sourceType: 'live_microphone',
+            t_micCaptureMs: ev.t_micCaptureMs,
+            t_chunkCreatedMs: ev.t_chunkCreatedMs,
+            t_wsSentMs: ev.t_wsSentMs,
+            t_serverReceivedMs: ev.t_serverReceivedMs,
+            t_asrSentMs: ev.t_asrSentMs,
+            line: {
+              t: (Date.now() - callStart.current) / 1000,
+              speaker: ev.speaker,
+              text: ev.text,
+              lang: ev.lang,
+              confidence: ev.confidence,
+              engine: ev.engine,
+              channel: ev.speaker,
+            },
+            speechStartedAtMs: ev.speechStartedAtMs,
+            speechEndedAtMs: ev.speechEndedAtMs,
+          });
+        },
+        onBackpressure: (dropped) => sessionRef.current?.recordDroppedFrames(dropped),
+        onError: (m) => setFeedback(m),
+      });
+      const ok = await client.startMicrophone();
+      if (ok) {
+        rec.current = client;
+        setRunning('mic');
+        return;
+      }
+    }
+
+    startBrowserMic(run);
   };
 
   const runCommand = (text: string) => {
@@ -295,10 +410,13 @@ export default function App() {
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}`;
   const tagNo = String(state.startedAt).slice(-5);
   const onCall = running !== 'none';
+  const lastCardMs = telemetry.speechEndToCardMs.length
+    ? telemetry.speechEndToCardMs[telemetry.speechEndToCardMs.length - 1]
+    : null;
 
   return (
     <div className="app">
-      <div className="demo-banner">Demo only. Not connected to real emergency services. First-aid text is reference material.</div>
+      <div className="demo-banner">DEMO — Not connected to real emergency services. Protocol content is reference only.</div>
       <header className="top">
         <div className="mark">
           <span className="plate">108</span>
@@ -313,6 +431,14 @@ export default function App() {
         </div>
 
         <div className="controls">
+          <span className={`stream-pill ${telemetry.connectionState}`} title="Real-time speech streaming pipeline status">
+            <i aria-hidden />
+            {telemetry.connectionState === 'idle' ? 'Stream ready' : telemetry.connectionState}
+            {' · '}
+            {telemetry.chunkMs}ms
+            {lastCardMs !== null ? ` · ${lastCardMs}ms card` : ''}
+            {llmExtractor ? ' · hybrid LLM' : ''}
+          </span>
           <details className="demo-menu" open={demoOpen} onToggle={(e) => setDemoOpen((e.target as HTMLDetailsElement).open)}>
             <summary>Demo calls</summary>
             <div className="menu">
@@ -348,7 +474,7 @@ export default function App() {
               <Icon name="ui-player-stop" size={18} /> End call
             </button>
           ) : (
-            <button className="primary big" onClick={startMic} disabled={!speechSupported() && !stt} title={stt ? `Live call, transcribed by ${stt}` : speechSupported() ? 'Live call, transcribed by the browser' : 'Needs Chrome or Edge'}>
+            <button className="primary big" onClick={startMic} disabled={!speechSupported() && !stt} title={stt ? `Live call, streamed to ${stt}` : speechSupported() ? 'Live call, streamed via browser speech' : 'Needs Chrome or Edge'}>
               <Icon name="ui-microphone" size={18} /> Take live call
             </button>
           )}
@@ -362,7 +488,17 @@ export default function App() {
 
       <main className="desk">
         <Transcript lines={state.lines} live={live} onPlayDemo={() => playDemo()} demoTitle={DEMO_CALLS.find((c) => c.id === demoId)!.title} />
-        <DispatchCard fields={state.fields} urgency={level} tagNo={tagNo} dispatch={dispatch} />
+        <DispatchCard
+          fields={state.fields}
+          urgency={level}
+          tagNo={tagNo}
+          dispatch={dispatch}
+          patientDetails={state.patientDetails}
+          symptoms={state.symptoms}
+          landmark={state.landmark}
+          corrections={state.corrections}
+          missingFields={state.missingFields}
+        />
         <aside className="guide">
           <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
           <AskNextPanel ask={ask} />

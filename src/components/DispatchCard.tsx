@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import type { CaseAction } from '../engine/caseState';
-import { FIELD_KEYS, type CaseFields, type FieldKey, type FieldState, type Urgency } from '../engine/types';
+import {
+  FIELD_KEYS,
+  type CaseFields,
+  type EvidenceSource,
+  type FieldCorrection,
+  type FieldKey,
+  type FieldState,
+  type PatientDetails,
+  type SymptomRecord,
+  type Urgency,
+} from '../engine/types';
 import { Icon } from './Icon';
 import { FIELD_LABELS, URGENCY_TEXT, fieldIcon, valueText } from './labels';
 
@@ -14,16 +24,41 @@ const MARK_TEXT: Record<Mark, string> = {
   confirmed: 'Confirmed by you',
 };
 
+const SOURCE_TEXT: Record<EvidenceSource, string> = {
+  caller_reported: 'Caller',
+  ai_extracted: 'AI extracted',
+  dispatcher_confirmed: 'Confirmed',
+};
+
 const mark = (f: FieldState): Mark => (f.confirmedByDispatcher ? 'confirmed' : f.status);
+const fmtSec = (t?: number) =>
+  typeof t === 'number' && Number.isFinite(t)
+    ? `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+    : null;
 
 interface Props {
   fields: CaseFields;
   urgency: Urgency;
   tagNo: string;
   dispatch: (a: CaseAction) => void;
+  patientDetails?: PatientDetails;
+  symptoms?: SymptomRecord[];
+  landmark?: FieldState;
+  corrections?: FieldCorrection[];
+  missingFields?: FieldKey[];
 }
 
-export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
+export function DispatchCard({
+  fields,
+  urgency,
+  tagNo,
+  dispatch,
+  patientDetails,
+  symptoms = [],
+  landmark,
+  corrections = [],
+  missingFields = [],
+}: Props) {
   const [editing, setEditing] = useState<FieldKey | null>(null);
   const [draft, setDraft] = useState('');
   const edit = (field: FieldKey) => {
@@ -35,6 +70,7 @@ export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
     setEditing(null);
   };
   const filled = FIELD_KEYS.filter((k) => fields[k].value !== null && fields[k].status !== 'unknown').length;
+  const hasExtras = Boolean(patientDetails?.summary || symptoms.length || landmark?.value || corrections.length);
 
   return (
     <section className={`tag tri-${urgency}`} aria-label="Incident tag">
@@ -43,7 +79,7 @@ export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
           <span className="punch" aria-hidden />
           <div>
             <h2>Incident tag</h2>
-            <p>Fills in as the caller talks. Only clear or confirmed facts count.</p>
+            <p>Fills incrementally while the caller talks. Only clear or confirmed facts count.</p>
           </div>
           <span className="tag-no">
             No. {tagNo}
@@ -57,6 +93,10 @@ export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
             const m = mark(f);
             const last = f.evidence[f.evidence.length - 1];
             const parts = k === 'location' && f.value ? f.value.split(' · ') : null;
+            const fieldCorrs = corrections.filter((c) => c.field === k);
+            const latestCorr = fieldCorrs[fieldCorrs.length - 1];
+            const timeTag = fmtSec(last?.t);
+            const srcTag = m === 'confirmed' ? SOURCE_TEXT.dispatcher_confirmed : last?.source ? SOURCE_TEXT[last.source] : null;
             return (
               <div key={k} className={`row m-${m}`}>
                 <Icon name={fieldIcon(k, f.value)} size={30} className="row-icon" />
@@ -99,7 +139,28 @@ export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
                       valueText(k, f.value) || <span className="blank">&nbsp;</span>
                     )}
                   </div>
-                  {last && <q className="row-said">{last.snippet}</q>}
+                  {last && (
+                    <div className="row-evidence">
+                      <q className="row-said">{last.snippet}</q>
+                      {(srcTag || timeTag) && (
+                        <span className="ev-meta">
+                          {srcTag}
+                          {timeTag ? ` · ${timeTag}` : ''}
+                          {last.interim ? ' (live)' : ''}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {latestCorr && (
+                    <div className="corr-pill">
+                      {latestCorr.reason === 'caller_uncertainty'
+                        ? `Uncertain (${latestCorr.from ?? 'prior'} -> UNKNOWN, verify)`
+                        : `Corrected: ${latestCorr.from ?? 'prior'} -> ${latestCorr.to ?? 'updated'}`}
+                    </div>
+                  )}
+                  {f.confirmedByDispatcher && f.candidates.length > 0 && (
+                    <div className="corr-pill">Caller also mentioned: {f.candidates.join(', ')} (confirmed kept)</div>
+                  )}
                 </div>
                 <div className="row-side">
                   <span className={`state s-${m}`}>
@@ -126,6 +187,31 @@ export function DispatchCard({ fields, urgency, tagNo, dispatch }: Props) {
             );
           })}
         </div>
+
+        {hasExtras && (
+          <div className="tag-extras" aria-label="Additional clinical context">
+            {patientDetails?.summary && (
+              <span>
+                <b>Patient:</b> {patientDetails.summary}
+              </span>
+            )}
+            {symptoms.length > 0 && (
+              <span>
+                <b>Symptoms:</b> {[...new Set(symptoms.map((s) => s.label))].join(', ')}
+              </span>
+            )}
+            {landmark?.value && (
+              <span>
+                <b>Landmark:</b> {landmark.value}
+              </span>
+            )}
+            {missingFields.length > 0 && (
+              <span className="missing-list">
+                <b>Missing:</b> {missingFields.map((m) => FIELD_LABELS[m]).join(', ')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <div className="strip" aria-label={`Urgency strip: ${URGENCY_TEXT[urgency]}`}>
         <i className="fill" key={urgency} aria-hidden />

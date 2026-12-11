@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "start": "node server.mjs",
     "test": "vitest run",
+    "benchmark": "node scripts/benchmark.mjs",
+    "audit:benchmark": "node scripts/audit-benchmark.mjs",
     "dev:ui": "vite"
   },
   "dependencies": {
@@ -17,12 +19,14 @@
     "@fontsource/noto-sans-devanagari": "^5.3.0",
     "@fontsource/noto-sans-gujarati": "^5.3.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@tabler/icons": "^3.53.0",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.7.0",
     "jsdom": "^31.0.1",
     "typescript": "^5.9.3",

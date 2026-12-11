@@ -9,6 +9,10 @@ export interface TranscriptLine {
   lang: Lang;
   confidence: number; // 0..1 from speech recogniser (demo: scripted)
   engine?: string; // which speech engine produced this text
+  channel?: 'caller' | 'dispatcher';
+  interim?: boolean;
+  latencyMs?: number;
+  utteranceId?: string;
 }
 
 export type FieldKey =
@@ -29,11 +33,17 @@ export type FieldKey =
  */
 export type FieldStatus = 'heard' | 'guess' | 'conflict' | 'unknown';
 
+export type EvidenceSource = 'caller_reported' | 'ai_extracted' | 'dispatcher_confirmed';
+
 export interface Evidence {
   lineId: string;
   value: string;
   snippet: string;
   certainty: 'heard' | 'guess';
+  t?: number;
+  source?: EvidenceSource;
+  interim?: boolean;
+  utteranceId?: string;
 }
 
 export interface FieldState {
@@ -46,11 +56,82 @@ export interface FieldState {
 
 export type CaseFields = Record<FieldKey, FieldState>;
 
+export interface FieldCorrection {
+  field: FieldKey | 'landmark';
+  from: string | null;
+  to: string | null;
+  reason: 'caller_self_correction' | 'caller_uncertainty' | 'dispatcher_override';
+  lineId: string;
+  t: number;
+  snippet: string;
+}
+
+export interface SymptomRecord {
+  label: string;
+  certainty: 'heard' | 'guess';
+  lineId: string;
+  t: number;
+  snippet: string;
+}
+
+export interface PatientDetails {
+  relation: string | null;
+  ageGroup: string | null;
+  gender: string | null;
+  summary: string | null;
+  evidence: Evidence[];
+}
+
+export interface ContradictionRecord {
+  field: FieldKey;
+  candidates: string[];
+  lineIds: string[];
+}
+
+export interface PipelineStageTrace {
+  traceId: string;
+  utteranceId: string;
+  sourceType: 'live_microphone' | 'prerecorded_audio' | 'simulated_text';
+  t_micCaptureMs: number | null;
+  t_chunkCreatedMs: number | null;
+  t_wsSentMs: number | null;
+  t_serverReceivedMs: number | null;
+  t_asrSentMs: number | null;
+  t_firstInterimMs: number | null;
+  t_finalTranscriptMs: number | null;
+  t_extractedMs: number | null;
+  t_validatedMs: number | null;
+  t_cardRenderedMs: number | null;
+}
+
+export interface StreamingTelemetry {
+  provider: string;
+  connectionState: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'fallback' | 'error';
+  chunkMs: number;
+  firstInterimMs: number | null;
+  firstFinalMs: number | null;
+  firstFieldMs: number | null;
+  speechEndToCardMs: number[];
+  droppedFrames: number;
+  reconnects: number;
+  traces?: PipelineStageTrace[];
+}
+
 export interface Extraction {
   field: FieldKey;
   value: string;
   certainty: 'heard' | 'guess';
   snippet: string;
+  correctionOf?: string;
+  uncertaintyReset?: boolean;
+  replaceLocation?: boolean;
+  landmark?: string;
+  symptom?: string;
+  patientDetail?: {
+    relation?: string;
+    ageGroup?: string;
+    gender?: string;
+  };
 }
 
 export type Urgency = 'ASSESSING' | 'CRITICAL' | 'SERIOUS' | 'STABLE';

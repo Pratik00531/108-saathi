@@ -1,0 +1,338 @@
+import type { Lang, Speaker } from '../engine/types';
+import { toLang } from './transcribe';
+import { VoiceActivityDetector, downsampleTo16k, int16ToBase64, pcmFloatToInt16 } from './vad';
+
+export interface StreamClientHandlers {
+  onStateChange: (state: 'connecting' | 'connected' | 'reconnecting' | 'fallback' | 'error', provider?: string) => void;
+  onSpeaking: (speaking: boolean) => void;
+  onPartial: (ev: {
+    utteranceId: string;
+    speaker: Speaker;
+    text: string;
+    lang: Lang;
+    confidence: number;
+    speechStartedAtMs: number;
+    t_micCaptureMs?: number | null;
+    t_chunkCreatedMs?: number | null;
+    t_wsSentMs?: number | null;
+    t_serverReceivedMs?: number | null;
+    t_asrSentMs?: number | null;
+  }) => void;
+  onFinal: (ev: {
+    utteranceId: string;
+    speaker: Speaker;
+    text: string;
+    lang: Lang;
+    confidence: number;
+    engine: string;
+    speechStartedAtMs: number;
+    speechEndedAtMs: number;
+    t_micCaptureMs?: number | null;
+    t_chunkCreatedMs?: number | null;
+    t_wsSentMs?: number | null;
+    t_serverReceivedMs?: number | null;
+    t_asrSentMs?: number | null;
+  }) => void;
+  onBackpressure?: (dropped: number) => void;
+  onError: (message: string) => void;
+}
+
+export interface StreamClientOptions {
+  wsUrl?: string;
+  chunkMs?: number;
+  provider?: string;
+  channel?: Speaker;
+  maxReconnectFrames?: number;
+}
+
+interface BufferedFrame {
+  utteranceId: string;
+  pcm: Int16Array;
+  commit: boolean;
+  micCaptureMs: number;
+  chunkCreatedMs: number;
+}
+
+/**
+ * Continuous PCM16 audio streaming client over a persistent WebSocket (/ws/stream).
+ * Audited & upgraded (AUD-04 fix):
+ *   - Routes ScriptProcessor through GainNode(0) + zeros output buffer to prevent speaker feedback.
+ *   - Maintains bounded reconnect frame buffer (default 30 frames / 3s) during transient WS drops.
+ *   - Propagates per-utterance mic/chunk/ws timestamps for end-to-end latency tracing.
+ */
+export class StreamCallClient {
+  private ws: WebSocket | null = null;
+  private stream: MediaStream | null = null;
+  private ctx: AudioContext | null = null;
+  private processor: ScriptProcessorNode | null = null;
+  private muteGain: GainNode | null = null;
+  private vad: VoiceActivityDetector;
+  private stopped = false;
+  private seq = 0;
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly sessionId = Math.random().toString(36).slice(2, 8);
+  private utteranceCounter = 0;
+  private currentUtteranceId = `${this.sessionId}-utt-0`;
+  private speechStartedAtMs = Date.now();
+  private speechEndedAtMs = Date.now();
+  private utteranceTimestamps = new Map<string, { micCaptureMs: number; chunkCreatedMs: number; wsSentMs: number | null }>();
+  private reconnectQueue: BufferedFrame[] = [];
+  private provider = 'local-stream-sim';
+  private readonly chunkMs: number;
+  private readonly channel: Speaker;
+  private readonly wsUrl: string;
+  private readonly maxReconnectFrames: number;
+
+  constructor(private handlers: StreamClientHandlers, opts: StreamClientOptions = {}) {
+    this.chunkMs = opts.chunkMs ?? 100;
+    this.channel = opts.channel ?? 'caller';
+    this.maxReconnectFrames = opts.maxReconnectFrames ?? 30;
+    const proto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
+    const providerParam = opts.provider ? `?provider=${encodeURIComponent(opts.provider)}` : '';
+    this.wsUrl = opts.wsUrl ?? `${proto}//${host}/ws/stream${providerParam}`;
+    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 350 });
+  }
+
+  async startMicrophone(): Promise<boolean> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.handlers.onError('Microphone capture is not supported in this environment.');
+      return false;
+    }
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch {
+      this.handlers.onError('Microphone blocked. Allow microphone access in the browser to take a live call.');
+      return false;
+    }
+
+    this.connectSocket();
+
+    this.ctx = new AudioContext();
+    const src = this.ctx.createMediaStreamSource(this.stream);
+    const bufSize = 2048;
+    this.processor = this.ctx.createScriptProcessor(bufSize, 1, 1);
+    // AUD-04 fix: mute output path with GainNode(0) so live mic never feeds back to speakers
+    this.muteGain = this.ctx.createGain();
+    this.muteGain.gain.value = 0;
+
+    const targetSamplesPerChunk = Math.round((16000 * this.chunkMs) / 1000);
+    let accumulator: number[] = [];
+
+    this.processor.onaudioprocess = (ev) => {
+      if (this.stopped) return;
+      const micCaptureMs = Date.now();
+      const input = ev.inputBuffer.getChannelData(0);
+      const output = ev.outputBuffer.getChannelData(0);
+      output.fill(0);
+
+      const down = downsampleTo16k(input, this.ctx?.sampleRate ?? 48000);
+      for (let i = 0; i < down.length; i++) accumulator.push(down[i]);
+
+      while (accumulator.length >= targetSamplesPerChunk) {
+        const slice = new Float32Array(accumulator.slice(0, targetSamplesPerChunk));
+        accumulator = accumulator.slice(targetSamplesPerChunk);
+        const pcm = pcmFloatToInt16(slice);
+        const chunkCreatedMs = Date.now();
+        const vadRes = this.vad.processFrame(pcm);
+
+        if (vadRes.speechStarted) {
+          this.utteranceCounter += 1;
+          this.currentUtteranceId = `${this.sessionId}-utt-${this.utteranceCounter}`;
+          this.speechStartedAtMs = micCaptureMs;
+          this.utteranceTimestamps.set(this.currentUtteranceId, { micCaptureMs, chunkCreatedMs, wsSentMs: null });
+          this.handlers.onSpeaking(true);
+        }
+
+        if (vadRes.emitFrames.length > 0) {
+          for (const frame of vadRes.emitFrames) {
+            this.sendOrBufferFrame({
+              utteranceId: this.currentUtteranceId,
+              pcm: frame,
+              commit: vadRes.speechEnded,
+              micCaptureMs,
+              chunkCreatedMs,
+            });
+          }
+        }
+
+        if (vadRes.speechEnded) {
+          this.speechEndedAtMs = Date.now();
+          this.handlers.onSpeaking(false);
+          this.sendControl({ type: 'commit', channel: this.channel, utteranceId: this.currentUtteranceId });
+        }
+      }
+    };
+
+    src.connect(this.processor);
+    this.processor.connect(this.muteGain);
+    this.muteGain.connect(this.ctx.destination);
+    return true;
+  }
+
+  connectSocket() {
+    if (this.stopped || typeof WebSocket === 'undefined') return;
+    // Close any previous stale socket to prevent duplicate event streams
+    if (this.ws) {
+      try {
+        this.ws.onopen = null;
+        this.ws.onmessage = null;
+        this.ws.onclose = null;
+        this.ws.onerror = null;
+        this.ws.close();
+      } catch {
+        /* ignore */
+      }
+      this.ws = null;
+    }
+
+    this.handlers.onStateChange('connecting', this.provider);
+    const ws = new WebSocket(this.wsUrl);
+    this.ws = ws;
+
+    ws.onopen = () => {
+      this.reconnectAttempts = 0;
+      this.handlers.onStateChange('connected', this.provider);
+      // Flush frames captured while reconnecting
+      while (this.reconnectQueue.length > 0 && ws.readyState === WebSocket.OPEN) {
+        const next = this.reconnectQueue.shift()!;
+        this.transmitFrame(next);
+      }
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(String(event.data));
+        const uid = msg.utteranceId || this.currentUtteranceId;
+        const tsMeta = this.utteranceTimestamps.get(uid);
+        if (msg.type === 'session_ready') {
+          this.provider = msg.provider || this.provider;
+          this.handlers.onStateChange('connected', this.provider);
+        } else if (msg.type === 'partial' && msg.text) {
+          const speaker: Speaker = msg.channel === 'dispatcher' ? 'dispatcher' : 'caller';
+          this.handlers.onPartial({
+            utteranceId: uid,
+            speaker,
+            text: msg.text,
+            lang: toLang(msg.language || '', msg.text),
+            confidence: typeof msg.confidence === 'number' ? msg.confidence : 0.85,
+            speechStartedAtMs: this.speechStartedAtMs,
+            t_micCaptureMs: tsMeta?.micCaptureMs ?? null,
+            t_chunkCreatedMs: tsMeta?.chunkCreatedMs ?? null,
+            t_wsSentMs: tsMeta?.wsSentMs ?? null,
+            t_serverReceivedMs: msg.serverReceivedAtMs ?? null,
+            t_asrSentMs: msg.asrSentAtMs ?? null,
+          });
+        } else if (msg.type === 'final' && msg.text) {
+          const speaker: Speaker = msg.channel === 'dispatcher' ? 'dispatcher' : 'caller';
+          this.handlers.onFinal({
+            utteranceId: uid,
+            speaker,
+            text: msg.text,
+            lang: toLang(msg.language || '', msg.text),
+            confidence: typeof msg.confidence === 'number' ? msg.confidence : 0.85,
+            engine: msg.engine || this.provider,
+            speechStartedAtMs: this.speechStartedAtMs,
+            speechEndedAtMs: this.speechEndedAtMs,
+            t_micCaptureMs: tsMeta?.micCaptureMs ?? null,
+            t_chunkCreatedMs: tsMeta?.chunkCreatedMs ?? null,
+            t_wsSentMs: tsMeta?.wsSentMs ?? null,
+            t_serverReceivedMs: msg.serverReceivedAtMs ?? null,
+            t_asrSentMs: msg.asrSentAtMs ?? null,
+          });
+          this.utteranceTimestamps.delete(uid);
+        } else if (msg.type === 'backpressure') {
+          this.handlers.onBackpressure?.(msg.droppedFrames ?? 1);
+        } else if (msg.type === 'error') {
+          this.handlers.onError(msg.error || 'Streaming ASR error');
+        }
+      } catch {
+        /* ignore malformed server frame */
+      }
+    };
+
+    ws.onclose = () => {
+      if (this.stopped) return;
+      this.scheduleReconnect();
+    };
+
+    ws.onerror = () => {
+      if (this.stopped) return;
+      this.handlers.onStateChange('reconnecting', this.provider);
+    };
+  }
+
+  private scheduleReconnect() {
+    if (this.stopped || this.reconnectTimer) return;
+    if (this.reconnectAttempts >= 4) {
+      this.handlers.onStateChange('fallback', this.provider);
+      this.handlers.onError('Streaming WebSocket disconnected; switched to fallback mode.');
+      return;
+    }
+    this.reconnectAttempts += 1;
+    this.handlers.onStateChange('reconnecting', this.provider);
+    const delayMs = Math.min(2000, 150 * 2 ** (this.reconnectAttempts - 1));
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connectSocket();
+    }, delayMs);
+  }
+
+  private sendOrBufferFrame(frame: BufferedFrame) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.transmitFrame(frame);
+      return;
+    }
+    if (this.reconnectQueue.length >= this.maxReconnectFrames) {
+      this.reconnectQueue.shift();
+      this.handlers.onBackpressure?.(1);
+    }
+    this.reconnectQueue.push(frame);
+  }
+
+  private transmitFrame(frame: BufferedFrame) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const wsSentMs = Date.now();
+    const meta = this.utteranceTimestamps.get(frame.utteranceId);
+    if (meta && meta.wsSentMs === null) meta.wsSentMs = wsSentMs;
+    this.ws.send(
+      JSON.stringify({
+        type: 'audio_chunk',
+        seq: this.seq++,
+        ts: wsSentMs,
+        utteranceId: frame.utteranceId,
+        channel: this.channel,
+        audioBase64: int16ToBase64(frame.pcm),
+        commit: frame.commit,
+      }),
+    );
+  }
+
+  private sendControl(payload: Record<string, unknown>) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify(payload));
+  }
+
+  stop() {
+    this.stopped = true;
+    this.reconnectQueue = [];
+    this.utteranceTimestamps.clear();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    try {
+      this.ws?.close();
+    } catch {
+      /* ignore */
+    }
+    this.processor?.disconnect();
+    this.muteGain?.disconnect();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.ctx?.close().catch(() => undefined);
+    this.vad.reset();
+  }
+}

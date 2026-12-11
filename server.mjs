@@ -1,11 +1,13 @@
-// Production server: serves the built app, a config endpoint and an optional
-// speech-to-text proxy. No secret keys are required to start. With
-// ELEVENLABS_API_KEY set, /api/transcribe uses ElevenLabs Scribe; the key
-// stays on the server and never reaches the browser.
+// Production server: serves the built app, config endpoint, batch STT proxy,
+// optional delta LLM extractor, and persistent /ws/stream WebSocket ASR gateway.
+// No secret keys are required to start. Keys stay on the server.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
+import { attachStreamGateway } from './server/streamGateway.mjs';
 
 // Load .env for local `npm start` (Docker passes variables directly).
 if (existsSync('.env')) {
@@ -15,16 +17,24 @@ if (existsSync('.env')) {
   }
 }
 
-const PORT = Number(process.env.PORT || 3000);
 const DIST = join(process.cwd(), 'dist');
 const rawKey = (process.env.ELEVENLABS_API_KEY || '').trim();
-const STT_KEY = rawKey.startsWith('your-') ? '' : rawKey; // a copied placeholder means no key
+const STT_KEY = rawKey.startsWith('your-') ? '' : rawKey;
 const STT_MODEL = process.env.STT_MODEL || 'scribe_v2';
-const STT_URL = process.env.STT_URL || 'https://api.elevenlabs.io/v1/speech-to-text'; // override only for testing
-const MAX_AUDIO = 4 * 1024 * 1024; // 4 MB per utterance
-const DAILY_LIMIT = Number(process.env.STT_DAILY_LIMIT || 500); // protects the key on a public live link
+const STT_URL = process.env.STT_URL || 'https://api.elevenlabs.io/v1/speech-to-text';
+const rawLlmKey = (process.env.LLM_API_KEY || '').trim();
+const LLM_KEY = rawLlmKey.startsWith('your-') ? '' : rawLlmKey;
+const LLM_URL = process.env.LLM_API_URL || 'https://api.openai.com/v1/chat/completions';
+const LLM_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
+
+const MAX_AUDIO = 4 * 1024 * 1024;
+const DAILY_LIMIT = Number(process.env.STT_DAILY_LIMIT || 500);
+const LLM_DAILY_LIMIT = Number(process.env.LLM_DAILY_LIMIT || 500);
+const VALID_FIELDS = new Set(['incident', 'patients', 'conscious', 'breathing', 'bleeding', 'location', 'callback']);
 let day = new Date().toDateString();
 let usedToday = 0;
+let llmUsedToday = 0;
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -39,31 +49,74 @@ const TYPES = {
   '.woff': 'font/woff',
 };
 
-// Words that help the engine with emergency and Ahmedabad vocabulary.
-const KEYTERMS = ['108', 'Naroda', 'Bapunagar', 'Nikol', 'Satellite', 'Shivranjani', 'char rasta', 'petrol pump', 'behosh', 'saans', 'khoon'];
+const KEYTERMS = VOCABULARY_KEYTERMS.slice(0, 45);
 
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(body));
 }
 
-// Simple per-IP limit so a public live link can't burn through the key.
-const hits = new Map();
-function limited(ip) {
-  const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < 60_000);
-  list.push(now);
-  hits.set(ip, list);
-  return list.length > 40;
+function resetDailyCountersIfNewDay() {
+  const today = new Date().toDateString();
+  if (today !== day) {
+    day = today;
+    usedToday = 0;
+    llmUsedToday = 0;
+  }
 }
 
-function readBody(req) {
+export function consumeDailyQuota(cost = 1) {
+  resetDailyCountersIfNewDay();
+  if (usedToday + cost > DAILY_LIMIT) {
+    return { allowed: false, used: usedToday, limit: DAILY_LIMIT };
+  }
+  usedToday += cost;
+  return { allowed: true, used: usedToday, limit: DAILY_LIMIT };
+}
+
+export function getClientIp(req, env = process.env) {
+  if (env.TRUST_PROXY !== 'false') {
+    const xff = req.headers?.['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) {
+      const first = xff.split(',')[0].trim();
+      if (first) return first;
+    }
+    const cfIp = req.headers?.['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function normalizeGrounding(s) {
+  return String(s || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function createRateLimiter(limitPerMin = 60) {
+  const hits = new Map();
+  return (ip, bucket = 'default') => {
+    const key = `${bucket}:${ip}`;
+    const now = Date.now();
+    const list = (hits.get(key) || []).filter((t) => now - t < 60_000);
+    list.push(now);
+    hits.set(key, list);
+    return list.length > limitPerMin;
+  };
+}
+
+const isRateLimited = createRateLimiter(60);
+
+function readBody(req, maxBytes = MAX_AUDIO) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_AUDIO) {
+      if (size > maxBytes) {
         reject(new Error('too large'));
         req.destroy();
       } else chunks.push(c);
@@ -73,15 +126,13 @@ function readBody(req) {
   });
 }
 
-async function transcribe(req, res, url) {
+async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
   if (!STT_KEY) return json(res, 503, { error: 'Speech engine key not set. Using the browser engine.' });
-  if (limited(req.socket.remoteAddress || 'x')) return json(res, 429, { error: 'Too many requests, wait a minute.' });
-  if (new Date().toDateString() !== day) {
-    day = new Date().toDateString();
-    usedToday = 0;
+  const ip = getClientIp(req);
+  if (rateLimitFn(ip, 'transcribe')) return json(res, 429, { error: 'Too many requests, wait a minute.' });
+  if (!consumeDailyQuota(1).allowed) {
+    return json(res, 429, { error: 'Daily speech engine limit reached. Using the browser engine is still possible.' });
   }
-  if (usedToday >= DAILY_LIMIT) return json(res, 429, { error: 'Daily speech engine limit reached. Using the browser engine is still possible.' });
-  usedToday++;
   let audio;
   try {
     audio = await readBody(req);
@@ -102,9 +153,12 @@ async function transcribe(req, res, url) {
     const r = await fetch(STT_URL, { method: 'POST', headers: { 'xi-api-key': STT_KEY }, body: form });
     if (!r.ok) {
       const detail = await r.json().catch(() => ({}));
-      const msg = detail?.detail?.status === 'missing_permissions'
-        ? 'The ElevenLabs key needs the Speech to Text permission.'
-        : r.status === 401 ? 'The ElevenLabs key was rejected.' : `Speech engine error ${r.status}`;
+      const msg =
+        detail?.detail?.status === 'missing_permissions'
+          ? 'The ElevenLabs key needs the Speech to Text permission.'
+          : r.status === 401
+            ? 'The ElevenLabs key was rejected.'
+            : `Speech engine error ${r.status}`;
       throw new Error(msg);
     }
     const d = await r.json();
@@ -119,9 +173,7 @@ async function transcribe(req, res, url) {
   };
 
   try {
-    let result = await call(null); // automatic language detection
-    // Short utterances can fool detection ("લોહી નથી" heard as Marathi). Like a person on the
-    // phone, fall back on the language the caller has been speaking, once, when unsure.
+    let result = await call(null);
     if (prior && /^(hi|gu|en)$/.test(prior) && result.languageConfidence < 0.6 && !result.language.startsWith(prior)) {
       const retry = await call(prior);
       if (retry.text) result = { ...retry, languageConfidence: result.languageConfidence, retriedWith: prior };
@@ -132,29 +184,127 @@ async function transcribe(req, res, url) {
   }
 }
 
-createServer(async (req, res) => {
-  const url = new URL(req.url || '/', 'http://localhost');
+async function extractDelta(req, res, rateLimitFn = isRateLimited) {
+  const ip = getClientIp(req);
+  if (rateLimitFn(ip, 'extract')) return json(res, 429, { error: 'Too many extraction requests, wait a minute.' });
+  if (!LLM_KEY) return json(res, 200, { enabled: false, items: [] });
 
-  if (url.pathname === '/api/health') return json(res, 200, { ok: true });
-  if (url.pathname === '/api/config') {
-    return json(res, 200, {
-      stt: STT_KEY ? `ElevenLabs ${STT_MODEL}` : null,
-      message: STT_KEY ? `Speech engine: ElevenLabs ${STT_MODEL}. Facts: built-in language rules.` : 'Speech engine: browser. Facts: built-in language rules. No keys set.',
-    });
+  resetDailyCountersIfNewDay();
+  if (llmUsedToday >= LLM_DAILY_LIMIT) {
+    return json(res, 429, { enabled: true, fallback: true, items: [], error: 'Daily LLM extractor limit reached.' });
   }
-  if (url.pathname === '/api/transcribe' && req.method === 'POST') return transcribe(req, res, url);
+  llmUsedToday += 1;
 
-  const safePath = normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
-  let file = join(DIST, safePath);
-  if (!file.startsWith(DIST)) return json(res, 403, { error: 'forbidden' });
+  let raw;
   try {
-    const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
-    res.end(data);
+    raw = await readBody(req, 64 * 1024);
   } catch {
-    file = join(DIST, 'index.html');
-    const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES['.html'] });
-    res.end(data);
+    return json(res, 413, { error: 'Payload too large.' });
   }
-}).listen(PORT, () => console.log(`108 Saathi running on http://localhost:${PORT}${STT_KEY ? ' (speech engine: ElevenLabs)' : ''}`));
+  let body;
+  try {
+    body = JSON.parse(raw.toString('utf8'));
+  } catch {
+    return json(res, 400, { error: 'Invalid JSON.' });
+  }
+  const line = body?.line;
+  if (!line?.text || !line?.id) return json(res, 400, { error: 'Missing line payload.' });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 750);
+  try {
+    const prompt = {
+      line,
+      missingFields: body.missingFields || [],
+      compactState: body.compactState || {},
+      rules:
+        'Extract ONLY explicitly stated emergency dispatch facts as JSON {"items":[{"field":"incident|patients|conscious|breathing|bleeding|location|callback","value":"...","certainty":"heard|guess","snippet":"...","lineId":"..."}]}. Never invent details, never diagnose, never output medical instructions. If uncertain, return [].',
+    };
+    const r = await fetch(LLM_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LLM_KEY}` },
+      body: JSON.stringify({
+        model: LLM_MODEL,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'You are a strict schema-constrained 108 emergency dispatch extractor. Output JSON only.' },
+          { role: 'user', content: JSON.stringify(prompt) },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!r.ok) return json(res, 200, { enabled: true, fallback: true, items: [] });
+    const data = await r.json();
+    const content = data?.choices?.[0]?.message?.content;
+    const parsed = content ? JSON.parse(content) : { items: [] };
+    const normLine = normalizeGrounding(line.text);
+    const items = (Array.isArray(parsed.items) ? parsed.items : []).filter((it) => {
+      if (!it || !VALID_FIELDS.has(it.field) || !it.snippet) return false;
+      const normSnippet = normalizeGrounding(it.snippet);
+      return normSnippet.length >= 2 && normLine.includes(normSnippet);
+    });
+    return json(res, 200, { enabled: true, items });
+  } catch {
+    return json(res, 200, { enabled: true, fallback: true, items: [] });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createAppServer(options = {}) {
+  const streamingProvider = selectStreamingProvider(options.env || process.env);
+  const rateLimitFn = options.rateLimiter || createRateLimiter(options.rateLimitPerMin ?? 60);
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+
+    if (url.pathname === '/api/health') return json(res, 200, { ok: true, streamingProvider });
+    if (url.pathname === '/api/config') {
+      return json(res, 200, {
+        stt: STT_KEY ? `ElevenLabs ${STT_MODEL}` : null,
+        streamingProvider,
+        wsPath: '/ws/stream',
+        llmExtractor: Boolean(LLM_KEY),
+        vocabularyCount: VOCABULARY_KEYTERMS.length,
+        message: STT_KEY
+          ? `Speech engine: ${streamingProvider} / ElevenLabs ${STT_MODEL}. Facts: streaming hybrid rules (${VOCABULARY_KEYTERMS.length} contextual terms).`
+          : `Speech engine: browser + WebSocket stream (${streamingProvider}). Facts: streaming rules (${VOCABULARY_KEYTERMS.length} contextual terms). No external keys set.`,
+      });
+    }
+    if (url.pathname === '/api/transcribe' && req.method === 'POST') return transcribe(req, res, url, rateLimitFn);
+    if (url.pathname === '/api/extract' && req.method === 'POST') return extractDelta(req, res, rateLimitFn);
+
+    const safePath = normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
+    let file = join(DIST, safePath);
+    if (!file.startsWith(DIST)) return json(res, 403, { error: 'forbidden' });
+    try {
+      const data = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    } catch {
+      file = join(DIST, 'index.html');
+      const data = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+      res.end(data);
+    }
+  });
+
+  const gateway = attachStreamGateway(server, {
+    path: '/ws/stream',
+    getClientIp,
+    consumeDailyQuota,
+    ...options,
+  });
+  return { server, gateway };
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const PORT = Number(process.env.PORT || 3000);
+  const { server } = createAppServer();
+  server.listen(PORT, () =>
+    console.log(
+      `108 Saathi running on http://localhost:${PORT} (stream: ${selectStreamingProvider(process.env)}${STT_KEY ? ', ElevenLabs enabled' : ''})`,
+    ),
+  );
+}

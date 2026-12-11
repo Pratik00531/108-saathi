@@ -1,0 +1,313 @@
+import { WebSocketServer } from 'ws';
+import { createAsrAdapter, selectStreamingProvider, VOCABULARY_KEYTERMS } from './asrProviders.mjs';
+
+const DEFAULT_MAX_PENDING_FRAMES = 64;
+const MAX_FRAME_BYTES = 128 * 1024;
+
+function isOriginAllowed(req, allowedOrigins) {
+  const rawOrigin = req.headers?.origin;
+  if (!rawOrigin) return true;
+  let originUrl;
+  try {
+    originUrl = new URL(rawOrigin);
+  } catch {
+    return false;
+  }
+  if (allowedOrigins && allowedOrigins.size > 0) {
+    if (allowedOrigins.has(originUrl.origin) || allowedOrigins.has(originUrl.hostname)) return true;
+  }
+  const host = req.headers?.host;
+  if (!host) return false;
+  return originUrl.host.toLowerCase() === String(host).toLowerCase();
+}
+
+function rejectUpgrade(socket, statusLine) {
+  try {
+    socket.write(`HTTP/1.1 ${statusLine}\r\nConnection: close\r\n\r\n`);
+  } catch {
+    /* ignore */
+  }
+  socket.destroy();
+}
+
+/**
+ * Attaches a hardened, origin-checked, rate/quota-guarded, async backpressure WebSocket
+ * streaming gateway on `/ws/stream`.
+ */
+export function attachStreamGateway(httpServer, options = {}) {
+  const path = options.path || '/ws/stream';
+  const env = options.env || process.env;
+  const maxPendingFrames = options.maxPendingFrames ?? Number(env.WS_MAX_PENDING_FRAMES || DEFAULT_MAX_PENDING_FRAMES);
+  const maxConnectionsPerIp = options.maxConnectionsPerIp ?? Number(env.WS_MAX_CONN_PER_IP || 5);
+  const maxTotalConnections = options.maxTotalConnections ?? Number(env.WS_MAX_TOTAL_CONN || 25);
+  const getClientIp = options.getClientIp || ((req) => req.socket?.remoteAddress || 'unknown');
+  const consumeDailyQuota = options.consumeDailyQuota || null;
+  const allowDebugCommands =
+    options.allowDebugCommands !== undefined
+      ? Boolean(options.allowDebugCommands)
+      : env.ALLOW_SIM_COMMANDS === 'true'
+        ? true
+        : env.ALLOW_SIM_COMMANDS === 'false'
+          ? false
+          : env.NODE_ENV !== 'production';
+
+  const rawAllowed = options.allowedOrigins ?? env.ALLOWED_WS_ORIGINS ?? '';
+  const allowedOrigins = new Set(
+    (Array.isArray(rawAllowed) ? rawAllowed : String(rawAllowed).split(','))
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+  const ipCounts = new Map();
+
+  const upgradeHandler = (req, socket, head) => {
+    const url = new URL(req.url || '/', 'http://localhost');
+    if (url.pathname !== path) return;
+
+    if (!isOriginAllowed(req, allowedOrigins)) {
+      rejectUpgrade(socket, '403 Forbidden');
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const ipCurrent = ipCounts.get(clientIp) || 0;
+    if (wss.clients.size >= maxTotalConnections || ipCurrent >= maxConnectionsPerIp) {
+      rejectUpgrade(socket, '429 Too Many Requests');
+      return;
+    }
+
+    const defaultProvider = selectStreamingProvider(env);
+    const paramProvider = (url.searchParams.get('provider') || '').trim().toLowerCase();
+    const requestedProvider =
+      paramProvider === 'local-stream-sim' || paramProvider === defaultProvider ? paramProvider : defaultProvider;
+
+    if (requestedProvider !== 'local-stream-sim' && typeof consumeDailyQuota === 'function') {
+      const quota = consumeDailyQuota(1);
+      if (!quota.allowed) {
+        rejectUpgrade(socket, '429 Too Many Requests');
+        return;
+      }
+    }
+
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws._clientIp = clientIp;
+      ws._requestedProvider = requestedProvider;
+      ipCounts.set(clientIp, (ipCounts.get(clientIp) || 0) + 1);
+      wss.emit('connection', ws, req);
+    });
+  };
+  httpServer.on('upgrade', upgradeHandler);
+
+  wss.on('connection', (ws) => {
+    const clientIp = ws._clientIp || 'unknown';
+    const requestedProvider = ws._requestedProvider || selectStreamingProvider(env);
+    const adapters = new Map();
+    const utteranceServerRxTs = new Map();
+    const frameQueue = [];
+    let drainScheduled = false;
+    let droppedFrames = 0;
+    let closed = false;
+
+    const send = (obj) => {
+      if (closed || ws.readyState !== ws.OPEN) return;
+      ws.send(JSON.stringify(obj));
+    };
+
+    const getAdapter = (channel) => {
+      const ch = channel === 'dispatcher' ? 'dispatcher' : 'caller';
+      if (!adapters.has(ch)) {
+        const adapter = createAsrAdapter({
+          provider: requestedProvider,
+          channel: ch,
+          env,
+          onEvent: (ev) => {
+            const serverReceivedAtMs = ev.utteranceId ? utteranceServerRxTs.get(ev.utteranceId) ?? null : null;
+            send({
+              ...ev,
+              serverReceivedAtMs,
+              serverTs: Date.now(),
+            });
+            if (ev.type === 'final' && ev.utteranceId) {
+              utteranceServerRxTs.delete(ev.utteranceId);
+            }
+          },
+        });
+        adapters.set(ch, adapter);
+      }
+      return adapters.get(ch);
+    };
+
+    const scheduleDrain = () => {
+      if (drainScheduled || closed || !frameQueue.length) return;
+      drainScheduled = true;
+      setImmediate(() => {
+        drainScheduled = false;
+        if (closed) return;
+        const batch = frameQueue.splice(0, 4);
+        for (const fn of batch) fn();
+        if (frameQueue.length) scheduleDrain();
+      });
+    };
+
+    const enqueueFrame = (seq, rxAt, fn) => {
+      if (frameQueue.length >= maxPendingFrames) {
+        droppedFrames += 1;
+        send({ type: 'backpressure', droppedFrames, pendingFrames: frameQueue.length, seq, serverTs: rxAt });
+        return false;
+      }
+      frameQueue.push(fn);
+      scheduleDrain();
+      return true;
+    };
+
+    send({
+      type: 'session_ready',
+      provider: requestedProvider,
+      vocabularyCount: VOCABULARY_KEYTERMS.length,
+      maxPendingFrames,
+      allowDebugCommands,
+      serverTs: Date.now(),
+    });
+
+    ws.on('message', (raw, isBinary) => {
+      if (closed) return;
+      const rxAt = Date.now();
+      if (isBinary) {
+        if (raw.length > MAX_FRAME_BYTES) return;
+        const copy = Buffer.from(raw);
+        enqueueFrame(undefined, rxAt, () => {
+          getAdapter('caller').pushAudio(copy, { commit: false });
+        });
+        return;
+      }
+
+      let msg;
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        send({ type: 'error', error: 'Invalid JSON control frame', serverTs: rxAt });
+        return;
+      }
+
+      if (msg.type === 'ping') {
+        send({ type: 'pong', seq: msg.seq, clientTs: msg.ts, serverTs: rxAt });
+        return;
+      }
+
+      if (msg.type === 'audio_chunk') {
+        if (msg.utteranceId && !utteranceServerRxTs.has(msg.utteranceId)) {
+          utteranceServerRxTs.set(msg.utteranceId, rxAt);
+        }
+        enqueueFrame(msg.seq, rxAt, () => {
+          const buf = msg.audioBase64 ? Buffer.from(msg.audioBase64, 'base64') : Buffer.alloc(0);
+          if (buf.length <= MAX_FRAME_BYTES) {
+            getAdapter(msg.channel).pushAudio(buf, { commit: Boolean(msg.commit), utteranceId: msg.utteranceId || null });
+          }
+          send({ type: 'ack', seq: msg.seq, channel: msg.channel || 'caller', serverReceivedAtMs: rxAt, serverTs: Date.now() });
+        });
+        return;
+      }
+
+      if (msg.type === 'commit') {
+        const doCommit = () => {
+          if (requestedProvider !== 'local-stream-sim' && typeof consumeDailyQuota === 'function') {
+            const quota = consumeDailyQuota(1);
+            if (!quota.allowed) {
+              send({ type: 'error', error: 'Daily speech engine limit reached.', serverTs: Date.now() });
+              return;
+            }
+          }
+          getAdapter(msg.channel).commit(msg.utteranceId || null);
+        };
+        if (frameQueue.length > 0) {
+          // Ensure prior queued audio frames flush into the adapter before commit executes
+          frameQueue.push(doCommit);
+          scheduleDrain();
+        } else {
+          doCommit();
+        }
+        return;
+      }
+
+      if (msg.type === 'sim_utterance') {
+        if (!allowDebugCommands) {
+          send({
+            type: 'error',
+            code: 'debug_disabled',
+            error: 'Simulation commands are disabled in production.',
+            serverTs: rxAt,
+          });
+          return;
+        }
+        if (msg.utteranceId && !utteranceServerRxTs.has(msg.utteranceId)) {
+          utteranceServerRxTs.set(msg.utteranceId, rxAt);
+        }
+        const adapter = getAdapter(msg.channel);
+        if (typeof adapter.simulateUtterance === 'function') {
+          adapter.simulateUtterance(msg);
+        } else {
+          send({
+            type: 'final',
+            utteranceId: msg.utteranceId,
+            channel: msg.channel || 'caller',
+            text: msg.text,
+            language: msg.lang || 'mix',
+            confidence: msg.confidence ?? 0.9,
+            engine: 'Simulated stream',
+            serverReceivedAtMs: rxAt,
+            asrSentAtMs: rxAt,
+            asrReceivedAtMs: Date.now(),
+            serverTs: Date.now(),
+          });
+        }
+        return;
+      }
+
+      if (msg.type === 'simulate_asr_failure') {
+        if (!allowDebugCommands) {
+          send({
+            type: 'error',
+            code: 'debug_disabled',
+            error: 'Simulation commands are disabled in production.',
+            serverTs: rxAt,
+          });
+          return;
+        }
+        send({
+          type: 'error',
+          channel: msg.channel || 'caller',
+          error: msg.detail || 'Simulated upstream ASR failure',
+          serverTs: rxAt,
+        });
+      }
+    });
+
+    ws.on('close', () => {
+      closed = true;
+      frameQueue.length = 0;
+      utteranceServerRxTs.clear();
+      const nextCount = Math.max(0, (ipCounts.get(clientIp) || 1) - 1);
+      if (nextCount === 0) ipCounts.delete(clientIp);
+      else ipCounts.set(clientIp, nextCount);
+      for (const adapter of adapters.values()) adapter.close();
+      adapters.clear();
+    });
+  });
+
+  return {
+    wss,
+    close: () =>
+      new Promise((resolve) => {
+        httpServer.off('upgrade', upgradeHandler);
+        for (const client of wss.clients) {
+          try {
+            client.close();
+          } catch {
+            /* ignore */
+          }
+        }
+        wss.close(() => resolve());
+      }),
+  };
+}

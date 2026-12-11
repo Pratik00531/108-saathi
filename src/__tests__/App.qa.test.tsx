@@ -67,7 +67,7 @@ describe('108 Saathi – full UI and safety QA', () => {
   });
 
   it('opens on a clear idle screen with the demo banner and no keys needed', () => {
-    expect(container.textContent).toContain('Demo only. Not connected to real emergency services.');
+    expect(container.textContent).toContain('DEMO — Not connected to real emergency services. Protocol content is reference only.');
     expect(container.textContent).toContain('Waiting for the next 108 call');
     expect(container.textContent).toContain('0 of 7 filled');
     expect(container.textContent).toContain('Assessing');

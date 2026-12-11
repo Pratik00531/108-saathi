@@ -260,3 +260,14 @@ button.big { padding: 10px 16px; font-size: 15px; }
 }
 
 .lang-auto { font-size: 13px; color: var(--ink-soft); padding: 0 4px; }
+.row-evidence { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: 3px; }
+.row-evidence .row-said { margin-top: 0; }
+.ev-meta { font-size: 11px; color: var(--muted); font-family: var(--nums); }
+.corr-pill { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #fff4e5; color: #8a5300; border: 1px solid #f2cf94; }
+.tag-extras { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 7px 0 8px; border-top: 1px dashed var(--rule); font-size: 12px; color: var(--ink-soft); }
+.tag-extras b { color: var(--ink); }
+.stream-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-family: var(--nums); color: var(--ink-soft); background: var(--tag); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px; }
+.stream-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); display: inline-block; }
+.stream-pill.connected i { background: var(--green); }
+.stream-pill.reconnecting i { background: var(--amber); }
+.stream-pill.fallback i, .stream-pill.error i { background: var(--signal); }
