@@ -222,7 +222,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
 
   const ensureWs = () => {
     if (ws || wsFailed || closed) return;
-    const url = `wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=${encodeURIComponent(modelId)}&audio_format=pcm_16000&commit_strategy=vad`;
+    const url = `wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=${encodeURIComponent(modelId)}&audio_format=pcm_16000&commit_strategy=manual`;
     ws = new WebSocket(url, { headers: { 'xi-api-key': apiKey } });
     connectTimer = setTimeout(() => {
       if (!wsReady && !wsFailed && !closed) {
@@ -240,7 +240,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
           void flushBatchFallback(uid);
         }
       }
-    }, 1500);
+    }, 4000);
 
     ws.on('open', () => {
       clearConnectTimer();

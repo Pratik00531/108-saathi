@@ -297,6 +297,14 @@ export function attachStreamGateway(httpServer, options = {}) {
         return;
       }
 
+      if (msg.type === 'warmup') {
+        if (requestedProvider !== 'local-stream-sim') {
+          getAdapter(msg.channel);
+        }
+        send({ type: 'warmup_ack', channel: msg.channel || 'caller', provider: requestedProvider, serverTs: rxAt });
+        return;
+      }
+
       if (msg.type === 'audio_chunk') {
         if (msg.utteranceId && !utteranceServerRxTs.has(msg.utteranceId)) {
           utteranceServerRxTs.set(msg.utteranceId, rxAt);

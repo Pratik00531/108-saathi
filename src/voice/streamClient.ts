@@ -68,9 +68,11 @@ export class StreamCallClient {
   private muteGain: GainNode | null = null;
   private vad: VoiceActivityDetector;
   private stopped = false;
+  private hasConnectedOnce = false;
   private seq = 0;
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly sessionId = Math.random().toString(36).slice(2, 8);
   private utteranceCounter = 0;
   private currentUtteranceId = `${this.sessionId}-utt-0`;
@@ -112,6 +114,9 @@ export class StreamCallClient {
     this.connectSocket();
 
     this.ctx = new AudioContext();
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume().catch(() => undefined);
+    }
     const src = this.ctx.createMediaStreamSource(this.stream);
     const bufSize = 2048;
     this.processor = this.ctx.createScriptProcessor(bufSize, 1, 1);
@@ -148,21 +153,23 @@ export class StreamCallClient {
         }
 
         if (vadRes.emitFrames.length > 0) {
-          for (const frame of vadRes.emitFrames) {
+          vadRes.emitFrames.forEach((frame, idx) => {
             this.sendOrBufferFrame({
               utteranceId: this.currentUtteranceId,
               pcm: frame,
-              commit: vadRes.speechEnded,
+              commit: vadRes.speechEnded && idx === vadRes.emitFrames.length - 1,
               micCaptureMs,
               chunkCreatedMs,
             });
-          }
+          });
         }
 
         if (vadRes.speechEnded) {
           this.speechEndedAtMs = Date.now();
           this.handlers.onSpeaking(false);
-          this.sendControl({ type: 'commit', channel: this.channel, utteranceId: this.currentUtteranceId });
+          if (vadRes.emitFrames.length === 0) {
+            this.sendControl({ type: 'commit', channel: this.channel, utteranceId: this.currentUtteranceId });
+          }
         }
       }
     };
@@ -189,13 +196,35 @@ export class StreamCallClient {
       this.ws = null;
     }
 
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
+
     this.handlers.onStateChange('connecting', this.provider);
     const ws = new WebSocket(this.wsUrl);
     this.ws = ws;
+    const connectTimeoutMs = this.hasConnectedOnce ? 5000 : 3000;
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      if (this.ws === ws && ws.readyState === WebSocket.CONNECTING) {
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
+      }
+    }, connectTimeoutMs);
 
     ws.onopen = () => {
+      if (this.connectTimer) {
+        clearTimeout(this.connectTimer);
+        this.connectTimer = null;
+      }
+      this.hasConnectedOnce = true;
       this.reconnectAttempts = 0;
       this.handlers.onStateChange('connected', this.provider);
+      this.sendControl({ type: 'warmup', channel: this.channel });
       // Flush frames captured while reconnecting
       while (this.reconnectQueue.length > 0 && ws.readyState === WebSocket.OPEN) {
         const next = this.reconnectQueue.shift()!;
@@ -255,6 +284,10 @@ export class StreamCallClient {
     };
 
     ws.onclose = () => {
+      if (this.connectTimer) {
+        clearTimeout(this.connectTimer);
+        this.connectTimer = null;
+      }
       if (this.stopped) return;
       this.scheduleReconnect();
     };
@@ -267,14 +300,15 @@ export class StreamCallClient {
 
   private scheduleReconnect() {
     if (this.stopped || this.reconnectTimer) return;
-    if (this.reconnectAttempts >= 4) {
+    const maxRetries = this.hasConnectedOnce ? 4 : 1;
+    if (this.reconnectAttempts >= maxRetries) {
       this.handlers.onStateChange('fallback', this.provider);
       this.handlers.onError('Streaming WebSocket disconnected; switched to fallback mode.');
       return;
     }
     this.reconnectAttempts += 1;
     this.handlers.onStateChange('reconnecting', this.provider);
-    const delayMs = Math.min(2000, 150 * 2 ** (this.reconnectAttempts - 1));
+    const delayMs = this.hasConnectedOnce ? Math.min(2000, 150 * 2 ** (this.reconnectAttempts - 1)) : 200;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connectSocket();
@@ -320,6 +354,10 @@ export class StreamCallClient {
     this.stopped = true;
     this.reconnectQueue = [];
     this.utteranceTimestamps.clear();
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

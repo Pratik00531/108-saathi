@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 // @ts-expect-error ESM server module without separate .d.ts
 import { attachStreamGateway } from '../../../server/streamGateway.mjs';
 import { caseReducer, initialCase, type CaseState } from '../../engine/caseState';
 import { StreamingIntelligenceSession } from '../../engine/streamingPipeline';
+import { StreamCallClient } from '../streamClient';
 
 async function startTestServer() {
   const httpServer = createServer((_, res) => {
@@ -139,5 +140,85 @@ describe('WebSocket streaming gateway (/ws/stream)', () => {
 
     ws2.close();
     expect(errors).toEqual(['Upstream 503']);
+  });
+
+  it('acknowledges warmup frames on /ws/stream', async () => {
+    const srv = await startTestServer();
+    cleanups.push(srv.stop);
+
+    const ws = new WebSocket(srv.wsUrl);
+    await new Promise<void>((resolve, reject) => {
+      ws.on('open', () => resolve());
+      ws.on('error', reject);
+    });
+
+    const ack = await new Promise<{ type: string; channel?: string; provider?: string }>((resolve) => {
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === 'warmup_ack') resolve(msg);
+      });
+      ws.send(JSON.stringify({ type: 'warmup', channel: 'caller' }));
+    });
+
+    ws.close();
+    expect(ack.type).toBe('warmup_ack');
+    expect(ack.channel).toBe('caller');
+    expect(ack.provider).toBe('local-stream-sim');
+  });
+
+  it('fails fast to fallback after at most 1 retry when initial WebSocket connection fails', async () => {
+    vi.useFakeTimers();
+    let socketsOpened = 0;
+
+    class FailingWebSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = FailingWebSocket.CONNECTING;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) {
+        socketsOpened += 1;
+        setTimeout(() => {
+          this.readyState = FailingWebSocket.CLOSED;
+          this.onerror?.();
+          this.onclose?.();
+        }, 10);
+      }
+      send() {}
+      close() {
+        this.readyState = FailingWebSocket.CLOSED;
+      }
+    }
+
+    vi.stubGlobal('WebSocket', FailingWebSocket);
+    try {
+      const states: string[] = [];
+      const errors: string[] = [];
+      const client = new StreamCallClient(
+        {
+          onStateChange: (s) => states.push(s),
+          onSpeaking: () => undefined,
+          onPartial: () => undefined,
+          onFinal: () => undefined,
+          onError: (m) => errors.push(m),
+        },
+        { wsUrl: 'ws://127.0.0.1:9/ws/stream' },
+      );
+
+      client.connectSocket();
+      await vi.advanceTimersByTimeAsync(1000);
+      client.stop();
+
+      expect(socketsOpened).toBe(2); // initial attempt + 1 fast retry
+      expect(states).toContain('fallback');
+      expect(errors.some((e) => e.includes('fallback'))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });

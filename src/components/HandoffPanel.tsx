@@ -221,7 +221,7 @@ function MiniMap({
     [centerWorld, view.zoom],
   );
 
-  // Visible OpenStreetMap tiles (zero-key progressive layer; falls back silently to SVG if offline)
+  // Visible Esri World Street Map tiles (zero-key progressive layer; falls back silently to SVG if offline)
   const tileZoom = Math.max(4, Math.min(16, Math.round(view.zoom)));
   const tiles = useMemo(() => {
     const scaleRatio = 2 ** (view.zoom - tileZoom);
@@ -240,11 +240,10 @@ function MiniMap({
       for (let ty = tyMin; ty <= tyMax; ty++) {
         const leftSvg = W / 2 + tx * tilePxInView - centerWorld.wx;
         const topSvg = H / 2 + ty * tilePxInView - centerWorld.wy;
-        const shard = ['a', 'b', 'c', 'd'][Math.abs(tx + ty) % 4];
         const key = `${tileZoom}/${tx}/${ty}`;
         out.push({
           key,
-          url: `https://${shard}.basemaps.cartocdn.com/rastertiles/voyager/${tileZoom}/${tx}/${ty}.png`,
+          url: `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${tileZoom}/${ty}/${tx}`,
           leftPct: (leftSvg / W) * 100,
           topPct: (topSvg / H) * 100,
           wPct: (tilePxInView / W) * 100,

@@ -162,6 +162,6 @@ describe('one-packet remote kills (second stress round)', () => {
     const longRes = await fetch(`http://127.0.0.1:${port}/api/geocode?q=${'x'.repeat(130)}`);
     expect(longRes.status).toBe(400);
     const h = await fetch(`http://127.0.0.1:${port}/api/health`);
-    expect(h.headers.get('content-security-policy')).toContain('https://*.basemaps.cartocdn.com');
+    expect(h.headers.get('content-security-policy')).toContain('https://server.arcgisonline.com');
   });
 });
