@@ -68,7 +68,7 @@ export function startRecogniser(lang: SpeechLang, continuous: boolean, h: Recogn
   rec.onerror = (e: AnyRecognition) => {
     const msg =
       e.error === 'network'
-        ? 'Browser speech service unreachable (Brave/Arc block it, or check internet). Use Chrome/Edge, Wispr Flow in the box, or set ELEVENLABS_API_KEY.'
+        ? 'Browser speech service unreachable (Brave/Arc block it, or check internet). Use Chrome/Edge, type or dictate in the command box, or set ELEVENLABS_API_KEY.'
         : e.error === 'not-allowed' || e.error === 'service-not-allowed'
           ? 'Microphone permission blocked. Allow mic access in the browser.'
           : e.error === 'no-speech'

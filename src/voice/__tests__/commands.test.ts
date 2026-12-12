@@ -38,7 +38,7 @@ describe('dispatcher commands', () => {
 });
 
 import { parseHandoffCommand } from '../handoffCommands';
-describe('Wispr Flow style dictation', () => {
+describe('voice dictation with punctuation and capitals', () => {
   const ctx = { suggestedProtocolId: null, activeProtocolId: null, nextStepIndex: null, fieldValues: { incident: null, patients: null, conscious: null, breathing: null, bleeding: null, location: 'Isanpur', callback: null } };
   it('handles punctuation, capitals, English and Devanagari', () => {
     expect(parseCommand('Not breathing.', ctx).action).toMatchObject({ type: 'CONFIRM_FIELD', field: 'breathing', value: 'no' });

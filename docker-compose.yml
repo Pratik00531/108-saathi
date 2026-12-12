@@ -4,7 +4,14 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Optional. Without it the app uses the browser's speech engine.
+      # Optional. Without keys the app uses browser speech + built-in language rules.
+      - ASR_PROVIDER=${ASR_PROVIDER:-}
       - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_API_URL=${LLM_API_URL:-}
+      - LLM_MODEL=${LLM_MODEL:-}
       - STT_DAILY_LIMIT=${STT_DAILY_LIMIT:-500}
+      - PUBLIC_ORIGIN=${PUBLIC_ORIGIN:-}
     restart: unless-stopped

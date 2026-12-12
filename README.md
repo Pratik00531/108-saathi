@@ -18,18 +18,18 @@ Open **http://localhost:3000**. No `.env` or API key is needed to start and run 
 
 - **Local dev:** `npm install && npm run dev` (Vite on `:3000` + API/WebSocket server on `:3001`)
 - **Production build & start:** `npm run build && npm start`
-- **Automated tests:** `npm test` (**508 passing tests** across 18 files, incl. a 74-case off-script stress corpus and 123 real ElevenLabs voice round-trip transcripts — see docs/07-stress-test.md)
+- **Automated tests:** `npm test` (**519 passing tests** across 20 files, incl. a 148-case off-script stress corpus, 89 false-friend safety guards, 123 real ElevenLabs voice round-trip transcripts, and Self-Learning District Dictionary & Zero-Edit Rate tests — see [`docs/07-stress-test.md`](docs/07-stress-test.md))
 - **Separated benchmarks (simulated vs real audio):** `npm run audit:benchmark` (writes [`docs/audit-results.json`](docs/audit-results.json))
 - **Location & crew handoff eval (4 synthetic cases):** `npm run eval:handoff` (writes [`docs/handoff-eval-results.json`](docs/handoff-eval-results.json))
 
 ### What the dispatcher sees
 
-1. **Incident tag** fills while the caller talks; unclear audio is struck through and fills nothing.
-2. **First aid to read out** sits on top as soon as a card fits: a big *"Say to the caller now"* line in the caller's language, then a re-check question. An **escalation watch** flags caller words that would change the card (e.g. *"ab saans nahi le rahe"* after breathing was confirmed) and asks the dispatcher to re-check — it never changes facts on its own.
-3. **Location without guessing** (offline map): caller's place and incident place are separate; ambiguous or unclear places never get a pin; the dispatcher confirms. After dispatch the map shrinks to a one-line strip.
-4. **Simulated crew handoff:** numbered location versions, corrections need dispatcher approval, *"Latest correction NOT delivered"* while the crew tablet is offline, green only when the crew acknowledges the latest version. Everything is written to one call record.
+1. **Incident tag** fills while the caller talks; unclear audio is struck through and fills nothing. Inline edits to misheard places prompt **"Learn for district"** to build the persistent **District Dictionary** and track live **Zero-Edit Rate**.
+2. **First aid to read out** sits on top as soon as a card fits (in **English**, **हिन्दी**, or **ગુજરાતી** via the header language selector): a big *"Say to the caller now"* line, then a re-check question. An **escalation watch** flags caller words that would change the card (e.g. *"ab saans nahi le rahe"* after breathing was confirmed) and asks the dispatcher to re-check — it never changes facts on its own.
+3. **Location without guessing** (All-India hybrid map: 140+ localities, live Esri World Street Map tiles + `/api/geocode` + offline vector fallback): caller's place and incident place are separate; ambiguous or unclear places never get a pin; the dispatcher confirms. After dispatch the map shrinks to a one-line strip.
+4. **Simulated crew handoff & 8 recorded demo calls:** numbered location versions, corrections need dispatcher approval, *"Latest correction NOT delivered"* while the crew tablet is offline, green only when the crew acknowledges the latest version. Multi-caller linking spots repeat calls from the same incident. Everything is written to one call record.
 
-Voice/typed commands (works with Wispr Flow dictation, punctuation is ignored): `khoon confirm`, `saans nahi`, `Not breathing.`, `location confirm`, `pin confirm karke bhejo`, `correction approve`, `correction galat`, `caller scene pe hai`, `card padho`, `card badlo`, `step ho gaya`.
+Voice/typed commands (punctuation and capitals are ignored): `khoon confirm`, `saans nahi`, `Not breathing.`, `location confirm`, `pin confirm karke bhejo`, `correction approve`, `correction galat`, `caller scene pe hai`, `card padho`, `card badlo`, `step ho gaya`.
 
 ---
 
@@ -55,7 +55,7 @@ Microphone / Call Audio (Caller & Dispatcher Channels)
    - *"Mere papa saans le rahe hain... nahi, mujhe pata nahi chal raha."* → resets breathing to **`UNKNOWN` (requires dispatcher verification)** and logs the retraction.
    - *"Hum Maninagar mein hain... sorry, actually Isanpur mein hain."* → updates proposed location to `Isanpur` while preserving `Maninagar -> Isanpur` in `corrections[]` (and never overwriting a dispatcher-confirmed value).
 4. **Contextual vocabulary (`src/engine/vocabulary.ts`):** Covers Gujarat cities/villages, Ahmedabad wards, major 108 hospitals, landmarks in EN/HI/GU, confusable place tie preservation, and medical false-friend guards (*gastric* vs *cardiac*, *coughing* vs *choking*).
-5. **Dispatcher Edit-Feedback Loop & Self-Learning District Dictionary (`src/engine/districtDictionary.ts`, `/api/dictionary`):** Inspired by Wispr Flow's Edit-Feedback / Self-Learning Personal Dictionary and Zero-Edit Rate tracking. Inline dispatcher edits (`SET_FIELD`) compute normalized divergence and offer an explicit *"Learn for district"* suggestion pill (never auto-saving phone numbers or clinical claims); approved entries persist to `localStorage` + `data/district-dictionary.json`, boost live ASR keyterm biasing (`getActiveBiasTerms()`), and normalize future calls while keeping proposed locations as `guess` until confirmed.
+5. **Dispatcher Edit-Feedback Loop & Self-Learning District Dictionary (`src/engine/districtDictionary.ts`, `/api/dictionary`):** Inline dispatcher edits (`SET_FIELD`) compute normalized divergence and offer an explicit *"Learn for district"* suggestion pill (never auto-saving phone numbers or clinical claims); approved entries persist to `localStorage` + `data/district-dictionary.json`, boost live ASR keyterm biasing (`getActiveBiasTerms()`), and normalize future calls while keeping proposed locations as `guess` until confirmed.
 
 ---
 
@@ -91,6 +91,8 @@ Accuracy: 12 synthetic scenarios and an 18-case set pass after fixes, but that 1
 - [`docs/04-benchmark-and-cost-report.md`](docs/04-benchmark-and-cost-report.md) — Phase 4/6 latency, chunk-sweep, accuracy, live ElevenLabs probe, and Gujarat 108 cost report
 - [`docs/05-independent-systems-audit.md`](docs/05-independent-systems-audit.md) — **Independent Systems Audit** (3-tier separation, real MP3->PCM16 ElevenLabs WS vs Batch benchmarks, 18-case held-out eval, VAD acoustic audit, and defect fixes)
 - [`docs/06-location-and-handoff.md`](docs/06-location-and-handoff.md) — Location without guessing, simulated crew handoff, care-first layout, escalation watch, 4-case eval
+- [`docs/07-stress-test.md`](docs/07-stress-test.md) — Stress test, chaos testing, false-friends guards, and Pan-India coverage hardening
+- [`docs/08-desk-memory.md`](docs/08-desk-memory.md) — Desk memory, multi-caller incident linking, and local landmark recall
 - [`docs/benchmark-results.json`](docs/benchmark-results.json) (simulated, superseded) & [`docs/audit-results.json`](docs/audit-results.json) — Raw reproducible benchmark & audit JSON outputs
 - [`docs/108-Saathi-Pitch-Deck.pdf`](docs/108-Saathi-Pitch-Deck.pdf) & [`docs/demo-script-3min.md`](docs/demo-script-3min.md) — Pitch material
 

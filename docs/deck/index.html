@@ -105,7 +105,7 @@
    <div>
     <div class="mark"><span class="plate">108</span><span class="word">Saathi</span></div>
     <h1>A voice-first co-pilot for India's 108 emergency call takers</h1>
-    <p class="lead">It listens to a panicked caller in Hindi, Gujarati, English or a mix, fills the incident form while they speak, tells the call taker what first aid to read out right now, and checks that the ambulance crew has the latest location. The AI never talks to the caller and never decides alone.</p>
+    <p class="lead">It listens to a panicked caller in Hindi, Gujarati, English or a mix, fills the incident form while they speak, maps places across India without guessing, learns each district's landmarks over time, and tells the call taker what first aid to read out right now. The AI never talks to the caller and never decides alone.</p>
     <div class="facts">
       <div>Built by<b>Pratik Patel, Ahmedabad</b></div>
       <div>Hackathon<b>India Runs on Voice</b></div>
@@ -144,9 +144,9 @@
       <div class="step"><div class="n">1</div><div><b>The caller speaks, words appear live</b><span>Audio streams in 100 ms frames to a real speech engine. Hindi, Gujarati, English or a mix, detected per sentence. No language picker.</span></div></div>
       <div class="step"><div class="n">2</div><div><b>The incident tag fills while they talk</b><span>Facts are taken from stable clauses, with self-corrections (“Maninagar… sorry, Isanpur”) and “pata nahi” kept honest. Noise fills nothing.</span></div></div>
       <div class="step"><div class="n">3</div><div><b>First aid comes first</b><span>A big “Say to the caller now” line in their language, then a re-check question. If the caller says something that changes the card (“ab saans nahi”), a red alert asks the call taker to re-check.</span></div></div>
-      <div class="step"><div class="n">4</div><div><b>Location without guessing</b><span>The caller's own place and the incident place are kept apart. Unclear or ambiguous places never get a pin. The call taker confirms.</span></div></div>
+      <div class="step"><div class="n">4</div><div><b>All-India map without guessing</b><span>140+ localities, live Esri street tiles, geocoding &amp; offline vector fallback. Caller vs. incident place kept apart; no pin until confirmed.</span></div></div>
       <div class="step"><div class="n">5</div><div><b>After dispatch, the loop is closed</b><span>Numbered location versions to the crew. A correction needs approval, and the screen says “not delivered” until the crew acknowledges the latest one. (Simulated crew.)</span></div></div>
-      <div class="step"><div class="n">6</div><div><b>Run by voice, hands-free</b><span>“saans nahi”, “card padho”, “pin confirm karke bhejo”, “correction approve” — dictated with Wispr Flow. Punctuation and capitals are ignored.</span></div></div>
+      <div class="step"><div class="n">6</div><div><b>Hands-free voice + District Dictionary</b><span>Dictate commands by voice or type via the “/” shortcut. Location edits teach a persistent district alias dictionary and track live Zero-Edit Rate.</span></div></div>
     </div>
     <div class="states">
       <span class="s-heard"><i></i>Heard clearly</span><span class="s-guess"><i></i>Guess, check it</span><span class="s-conf"><i></i>Caller said two things</span><span class="s-unk"><i></i>Not said yet</span><span class="s-you"><i></i>Confirmed by you</span>
@@ -194,9 +194,39 @@
       <div class="shot"><img src="map-crop.png" alt="Map panel: caller in Maninagar, incident in Isanpur, kept apart; no pin until confirmed" /></div>
       <div class="shot"><img src="handoff-crop.png" alt="After dispatch the caller corrects to Vatva; correction approved as v2 but the crew tablet is offline: 'Latest correction NOT delivered'" /></div>
     </div>
-    <div class="foot" style="padding-top:16px"><span>Left: two places, kept apart, no pin until the call taker confirms. Right: correction approved as v2 while the crew tablet is offline — the screen stays red until the crew acknowledges v2. Crew is simulated.</span></div>
+    <div class="foot" style="padding-top:16px"><span>Left: All-India hybrid map (caller in Maninagar vs. incident in Isanpur — separate until confirmed; also links repeat callers from the same incident). Right: v2 correction stays red until crew acknowledges. Crew is simulated.</span></div>
   </div>
   <div class="strip amber"><span>Handoff</span></div>
+</section>
+
+<!-- 4d · Moat & Competitive Edge -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">Competitive edge &amp; compounding moat</p>
+    <h1>Every corrected call makes the next call faster for that district</h1>
+    <div class="cols" style="grid-template-columns: 1fr 1fr; margin-top: 30px; align-items: stretch;">
+      <div class="sheet">
+        <h2>Self-Learning District Dictionary &amp; Zero-Edit Rate</h2>
+        <ul class="clean">
+          <li><b>Dispatcher edit-feedback loop:</b> Editing a misheard place on the tag computes Levenshtein divergence and prompts an explicit <i>“Learn for district”</i> pill.</li>
+          <li><b>Compounds safely:</b> Approved pairs save locally and to <code>/api/dictionary</code>, boost live ASR keyterms (<code>getActiveBiasTerms</code>), and normalize future calls.</li>
+          <li><b>Strict guardrails:</b> Never auto-learns phone numbers, counts, or clinical triggers; learned locations still stay yellow guesses until human confirmation.</li>
+          <li><b>Measured KPI:</b> Tracks live session <b>Zero-Edit Rate %</b> and mean edit divergence.</li>
+        </ul>
+      </div>
+      <div class="sheet">
+        <h2>Why 108 Saathi beats alternatives</h2>
+        <ul class="clean">
+          <li><b>vs. Manual 108 CAD forms:</b> Eliminates translate-and-type delays while keeping 100% dispatcher authority and the audit trail.</li>
+          <li><b>vs. Generic LLM / Whisper wrappers:</b> Never hallucinates medical advice, strips <code>&lt; 0.6</code> noise, preserves contradictions, and runs core extraction locally in <code>&lt; 2 ms</code> at ₹0.</li>
+          <li><b>vs. Caller-facing AI voice bots:</b> Panicked relatives must speak to a calm human — Saathi assists the call taker silently in the background.</li>
+          <li><b>Offline-resilient:</b> Local language rules, vector India map, and browser speech work even if cloud APIs fail.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot"><span>Compounding local moat: every district accumulates its own villages, chowks, and hospital spellings without touching clinical protocols.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip blue"><span>Moat</span></div>
 </section>
 
 <!-- 5 · Safety -->
@@ -212,7 +242,7 @@
         <li><b>Missing facts never look “stable”.</b> Location is never auto-confirmed; unclear audio never moves a pin or reroutes the crew.</li>
         <li><b>A confirmed fact is never silently changed.</b> If the caller later says the opposite, Saathi raises a re-check alert instead.</li>
         <li><b>Every fact, override, dispatch and crew acknowledgement is timestamped</b> in one record of the call.</li>
-        <li><b>128 automated tests</b> check these rules, plus same-origin, rate and quota limits on the server.</li>
+        <li><b>519 automated tests across 20 files</b> verify safety invariants, 89 false-friend guards, 148 stress cases, dictionary clinical-trigger blocking, and server limits.</li>
       </ul>
       <div class="shot"><img src="conflict-crop.png" alt="Breathing shown as 'Caller said two things' with both answers; no first-aid card until resolved" /></div>
     </div>
@@ -233,6 +263,7 @@
         <tr><td>2 · Real audio</td><td>6 recorded clips → ElevenLabs realtime, 100 ms paced frames.</td><td>Speech end → dispatch card <span class="num">363 ms</span> P50 / <span class="num">390 ms</span> P95. First interim from audio start <span class="num">2,585 ms</span> P50.</td></tr>
         <tr><td>3 · Live mic / phone line</td><td>Real callers, real lines.</td><td><b>Not run yet.</b></td></tr>
         <tr><td>Location &amp; crew</td><td>4 synthetic cases: caller ≠ incident, ambiguous landmark, correction after dispatch, crew offline.</td><td>4/4 places understood, <span class="num">0</span> wrong auto-pins, <span class="num">0</span> cases ending with the crew on an old pin. Manual relay is a stated model, not a measurement.</td></tr>
+        <tr><td>Safety, stress &amp; dictionary</td><td>Full automated Vitest suite (rules, server abuse, UI QA, false-friends, dictionary, 123 recorded audio transcripts).</td><td><span class="num">519 / 519</span> tests passing across <span class="num">20</span> files (<span class="num">89</span> false-friend guards, <span class="num">148</span> off-script stress cases, <span class="num">5</span> District Dictionary &amp; Zero-Edit tests).</td></tr>
       </tbody>
     </table>
     <p class="lead" style="margin-top:26px;font-size:26px">Not tested yet: Sarvam, Deepgram and Gujarati speech quality. Our 18-case set was used while fixing, so it is no longer held out. <b>Not production-ready.</b></p>
@@ -251,7 +282,7 @@
       <div class="sheet"><h2>Beneficiaries</h2><ul class="clean"><li><b>Callers and patients:</b> heard in their own language, asked fewer repeat questions, guided with first aid while help is on the way.</li><li><b>Rural and tribal callers</b>, who wait longest for an ambulance.</li></ul></div>
       <div class="sheet"><h2>Scale</h2><ul class="clean"><li><span class="num">~5,200</span> emergencies a day in Gujarat (about 1.9 million a year).</li><li>EMRI GHS runs 108 in <span class="num">14</span> states and UTs: <span class="num">14,445</span> ambulances, <span class="num">33,000+</span> emergencies a day.</li><li>Plus other 108 operators and 112 nationally.</li></ul></div>
     </div>
-    <p class="lead" style="margin-top:34px">Buyers: state health departments and the National Health Mission, and the operators who run 108 under public-private partnerships.</p>
+    <p class="lead" style="margin-top:30px;font-size:27px"><b>Market &amp; business model:</b> Per-seat SaaS / on-prem licence (₹1,500–₹3,000/seat/month) targeting ~15,000+ public 108/112 dispatch seats (NHM, EMRI GHS, Ziqitza, BVG) plus private hospital ER &amp; ambulance chains (Apollo, Fortis, Medanta) — a ₹30–50 Cr+ domestic wedge before pan-emergency CAD expansion.</p>
     <div class="foot"><span>First user group: call takers at Gujarat's 108 Emergency Response Centre, Ahmedabad.</span><span><b>108 Saathi</b></span></div>
   </div>
   <div class="strip blue"><span>Users</span></div>
@@ -265,13 +296,13 @@
     <table>
       <thead><tr><th>Layer</th><th>What we use today</th><th>If it gets costly or stops working</th></tr></thead>
       <tbody>
-        <tr><td>Speech to text</td><td>ElevenLabs realtime streaming over our own WebSocket gateway. Keys stay on the server; same-origin, per-IP, idle and daily limits protect them.</td><td>Falls back on its own to the free browser engine. Adapters for Sarvam and Deepgram are built (not yet tested); Bhashini or self-hosted Whisper can plug into the same gateway.</td></tr>
-        <tr><td>Understanding</td><td>Our own language rules for Roman Hinglish, Devanagari and Gujarati, including how engines mis-spell Gujarati. Runs locally, costs ₹0.</td><td>No outside dependency. An optional AI extractor could only ever fill fields, never medical text.</td></tr>
+        <tr><td>Speech to text</td><td>ElevenLabs realtime streaming (<code>commit_strategy=manual</code>, WS warmup + 4s handshake) over our WebSocket gateway with origin, per-IP, idle and daily caps.</td><td>Falls back on its own to the free browser engine. Adapters for Sarvam and Deepgram are built (not yet tested); Bhashini or self-hosted Whisper can plug into the same gateway.</td></tr>
+        <tr><td>Understanding &amp; memory</td><td>Our own Hinglish, Hindi &amp; Gujarati rules (₹0), optional delta LLM, and the Self-Learning District Dictionary (capped at 200 entries).</td><td>No outside dependency for core extraction. Dictionary blocks phone numbers and clinical triggers; learned aliases never auto-confirm locations.</td></tr>
         <tr><td>First-aid content</td><td>A fixed JSON library of 6 cards in English, Hindi and Gujarati, with sources.</td><td>Static content: no runtime cost. Clinical review and operator sign-off before any real use.</td></tr>
-        <tr><td>Call taker's voice</td><td>Wispr Flow dictation into the command bar, a mic button and the “/” shortcut.</td><td>Every action also has a button, so nothing depends on one voice tool.</td></tr>
-        <tr><td>Location &amp; map</td><td>Our own Gujarat place list and an offline area map, so the demo works without internet. Crew handoff is simulated.</td><td>Next: free OpenStreetMap tiles and search, and Android Emergency Location Service once a state connects it — no link for the caller to tap.</td></tr>
-        <tr><td>Demo voices</td><td>ElevenLabs Eleven v3 for all 7 demo calls, generated once and stored in the repo.</td><td>The app needs no key to play or run them; without recordings it falls back to the browser voice.</td></tr>
-        <tr><td>Hosting</td><td>One Docker container, no database, port 3000.</td><td>Runs on any Linux host, including on-premise inside a control room.</td></tr>
+        <tr><td>Call taker's voice</td><td>Voice dictation into the command bar, a mic button and the “/” shortcut.</td><td>Every action also has a button, so nothing depends on one voice tool.</td></tr>
+        <tr><td>Location &amp; map</td><td>All-India hybrid map: 140+ Pan-India cities/wards, Esri World Street Map tiles, <code>/api/geocode</code> fallback, and an offline India vector base. Crew handoff is simulated.</td><td>If tiles or network drop, the offline vector base renders immediately. Next: Android Emergency Location Service once a state integrates it.</td></tr>
+        <tr><td>Demo voices</td><td>ElevenLabs Eleven v3 for all 8 demo calls, generated once and stored in the repo.</td><td>The app needs no key to play or run them; without recordings it falls back to the browser voice.</td></tr>
+        <tr><td>Hosting</td><td>One Docker container, optional JSON dictionary store, port 3000.</td><td>Runs on any Linux host, including on-premise inside a control room.</td></tr>
       </tbody>
     </table>
     <div class="foot"><span>The safety core (fact states, conflicts, urgency, card matching, audit record) has zero paid dependencies.</span><span><b>108 Saathi</b></span></div>
@@ -290,8 +321,8 @@
       <div class="phase p3"><div class="when">Months 5–12</div><h3>More states</h3><ul><li>Add a language and landmark pack per state: Marathi, Tamil, Telugu, Kannada, Bengali.</li><li>On-premise install so health data stays in the state.</li><li>Per-seat yearly licence from emergency response budgets.</li></ul></div>
     </div>
     <div class="cols" style="grid-template-columns: 1fr 1fr; margin-top: 30px;">
-      <div><h2>How we reach the first users</h2><p>Through the operator and the state health department in Gujarat, with a working demo in Gujarati and Hindi, and a shadow pilot that carries no risk to live calls.</p></div>
-      <div><h2>How we will know it works</h2><p>Time from call to dispatch, repeat questions per call, share of “unknown problem” calls, share of critical calls that get first aid before arrival, and how often call takers override Saathi.</p></div>
+      <div><h2>Go-to-market &amp; B2G risk mitigation</h2><p>Government 108 tenders take 12–18 months. We mitigate this by running zero-risk shadow pilots with PPP operators (EMRI GHS / Ziqitza) while monetizing faster-closing private hospital ER &amp; ambulance desks first.</p></div>
+      <div><h2>How we will know it works</h2><p>Time from call to dispatch, repeat questions per call, share of “unknown problem” calls, Zero-Edit Rate %, and share of critical calls receiving first aid before arrival.</p></div>
     </div>
     <div class="foot"><span>First milestone: clinical sign-off on the six first-aid cards before any live caller hears them.</span><span><b>108 Saathi</b></span></div>
   </div>
@@ -305,17 +336,17 @@
     <h1>What works today</h1>
     <div class="cols" style="grid-template-columns: 1.2fr 1fr; margin-top: 30px; align-items: start;">
       <ul class="clean">
-        <li><b>Streaming live calls</b> with a real speech engine; the tag fills while the caller is still talking.</li>
-        <li><b>Seven demo calls with recorded voices,</b> including a caller who is not at the scene and corrects the place after dispatch.</li>
-        <li><b>Care first:</b> say-now first-aid steps, re-check questions and the escalation watch.</li>
-        <li><b>Location without guessing</b> and a <b>simulated crew handoff</b> with versions and acknowledgements.</li>
-        <li><b>About 9,300 lines of code and 128 automated tests.</b> Starts with no keys.</li>
+        <li><b>Streaming live calls</b> with a pre-warmed real speech engine (<code>commit_strategy=manual</code>) or automatic EN → HI browser mic fallback.</li>
+        <li><b>Eight demo calls with recorded voices,</b> multi-caller incident linking, and a simulated crew handoff after dispatch.</li>
+        <li><b>Care first &amp; multilingual UI:</b> say-now first-aid steps, escalation watch, and instant <b>English / हिन्दी / ગુજરાતી</b> selector.</li>
+        <li><b>All-India hybrid map</b> (140+ localities, live Esri tiles + offline vector base) and <b>Self-Learning District Dictionary + Zero-Edit Rate</b>.</li>
+        <li><b>~15,100 lines of code and 519 automated tests across 20 files.</b> Starts with no keys.</li>
       </ul>
       <div>
         <div class="run">git clone https://github.com/Pratik00531/108-saathi<br/>cd 108-saathi<br/>docker compose up --build<br/><span style="color:#9fb3ff">open http://localhost:3000</span></div>
-        <p class="small muted" style="margin-top:18px">Without a key, live calls use the browser's speech engine. Add <code>ELEVENLABS_API_KEY</code> to <code>.env</code> for the real engine and automatic language.</p>
+        <p class="small muted" style="margin-top:18px">Without a key, live calls use the browser's speech engine. Add <code>ELEVENLABS_API_KEY</code>, <code>SARVAM_API_KEY</code>, or <code>DEEPGRAM_API_KEY</code> to <code>.env</code> for server streaming.</p>
         <h2 style="margin-top:28px">Not in this round</h2>
-        <p class="small">Phone-line integration, a real crew app, live-mic and Gujarati speech benchmarks, a full India map, and separate tags for several patients on one call. First-aid cards still need clinical sign-off. Demo calls use synthetic data only.</p>
+        <p class="small">Phone-line CTI integration, a live crew mobile app, live-mic &amp; Gujarati ASR benchmarks, and separate tags for multi-patient calls. First-aid cards still need clinical sign-off. Demo calls use synthetic data only.</p>
       </div>
     </div>
     <div class="foot"><span>Voices and speech to text: ElevenLabs. Icons: Health Icons (CC0) and Tabler (MIT).</span><span class="mark"><span class="plate" style="font-size:22px;padding:0 8px">108</span><b style="font-size:22px">Saathi</b></span></div>

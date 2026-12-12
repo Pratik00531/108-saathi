@@ -56,18 +56,18 @@ select, input { background: var(--tag); border: 1px solid var(--rule); border-ra
 }
 
 /* ---------- top bar ---------- */
-.top { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 24px; padding: 12px 24px; border-bottom: 1px solid var(--rule); background: var(--console); }
+.top { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--rule); background: var(--console); }
 .mark { display: flex; align-items: baseline; gap: 10px; }
 .plate { background: var(--signal); color: #fff; font-weight: 800; font-size: 22px; padding: 1px 9px 2px; border-radius: 5px; letter-spacing: 0.5px; }
 .word { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
 .desc { color: var(--muted); font-size: 14px; }
-.status { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink-soft); padding-left: 24px; border-left: 1px solid var(--rule); }
+.status { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink-soft); padding-left: 16px; border-left: 1px solid var(--rule); }
 .status time { font-family: var(--nums); font-size: 22px; font-weight: 800; color: var(--ink); min-width: 64px; }
 .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--unknown); }
 .status.live { color: var(--signal); }
 .status.live .pulse { background: var(--signal); animation: pulse 1.4s ease-out infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 #c8231b88; } 100% { box-shadow: 0 0 0 10px #c8231b00; } }
-.controls { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.controls { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
 .controls select.lang-select { font-weight: 600; font-size: 13px; padding: 5px 10px; }
 .group { display: flex; gap: 6px; }
 .icon-btn { padding: 7px 9px; }

@@ -117,7 +117,7 @@ Held-out dataset (`src/data/heldout-eval.ts`) tested unseen Gujarati dialects, H
 
 ## 8. Remaining Limitations (Why Not Yet Production-Ready)
 
-1. **High initial interim delay on ElevenLabs Realtime (`2,585 ms` P50):** While `speechEndToCardMs` is fast (`363 ms` P50), initial partial emission during short 3–4s clips lagged behind Wispr Flow's `< 200 ms` target.
+1. **High initial interim delay on ElevenLabs Realtime (`2,585 ms` P50):** While `speechEndToCardMs` is fast (`363 ms` P50), initial partial emission during short 3–4s clips lagged behind our `< 200 ms` streaming target.
 2. **Untested Indic ASR providers:** Sarvam AI, Deepgram, Google Chirp, and Azure could not be empirically benchmarked on the 6 real clips due to missing API credentials.
 3. **Rule-based extraction ceiling:** Regex/lexicon extraction cannot generalize infinitely to novel phrasing, heavy multi-speaker crosstalk, or unmapped village names without an Indic fine-tuned NLU/LLM layer.
 4. **DSP-only VAD limits:** Non-speech broadband noise above `300 Hz` (loud ambulance sirens, wind, crowd shouting) still requires a neural VAD (Silero VAD) and acoustic echo cancellation tested in a real call-center room.

@@ -215,7 +215,7 @@ export default function App() {
   const callStart = useRef(Date.now());
   const cmdInput = useRef<HTMLInputElement>(null);
 
-  // Press "/" anywhere to jump to the command bar (works with Wispr Flow dictation).
+  // Press "/" anywhere to jump to the command bar (works with voice dictation).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1004,18 +1004,18 @@ export default function App() {
           <span
             className="lang-auto"
             title={
-              stt
-                ? `Language is detected on every sentence by ${stt}`
+              liveEngine
+                ? `Language is detected automatically by ${liveEngine}`
                 : 'No server speech key set: browser mic starts in Indian English and auto-switches to Hindi when Hindi speech is heard (or follow the language selector).'
             }
           >
-            {stt
-              ? 'English · हिन्दी · ગુજરાતી (auto)'
+            {liveEngine
+              ? 'Auto: EN · HI · GU'
               : browserSpeechLang === 'hi-IN'
-                ? 'Live mic: Hindi'
+                ? 'Mic: Hindi'
                 : browserSpeechLang === 'gu-IN'
-                  ? 'Live mic: Gujarati'
-                  : 'Live mic: English (auto → Hindi)'}
+                  ? 'Mic: Gujarati'
+                  : 'Mic: EN (auto → HI)'}
           </span>
           {onCall ? (
             <button className="danger big" onClick={stopAll}>
@@ -1100,7 +1100,7 @@ export default function App() {
               ref={cmdInput}
               value={cmd}
               onChange={(e) => setCmd(e.target.value)}
-              placeholder="Speak with Wispr Flow or type a command"
+              placeholder="Speak a command or type here"
             />
           </label>
           <button type="submit">Do it</button>

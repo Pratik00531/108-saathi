@@ -67,4 +67,4 @@ Assuming **Gujarat 108 scale**: `~5,200` emergencies/day × `3.0 min` average ca
 
 ### GPU Self-Hosting Guidance
 - At `15,600 min/day` (~11 average concurrent minutes, ~35–50 peak concurrent calls during evening/Diwali spikes), a managed Indic streaming API (**Sarvam AI** at `₹0.38–₹0.49/min`) costs **`~$2,100–$2,700/month`** with zero MLOps overhead and multi-AZ availability.
-- Self-hosting custom fine-tuned Whisper + TensorRT-LLM (Wispr Flow style) requires **2+ dedicated redundant GPUs** (e.g., 2× NVIDIA L4 or A100/H100 across availability zones for zero-downtime p99 HA) costing **`~$1,200–$4,500+/month`**, making self-hosting justified only when data residency mandates air-gapped on-premise deployment or daily call volume exceeds **50,000+ minutes/day**.
+- Self-hosting custom fine-tuned Whisper + TensorRT-LLM requires **2+ dedicated redundant GPUs** (e.g., 2× NVIDIA L4 or A100/H100 across availability zones for zero-downtime p99 HA) costing **`~$1,200–$4,500+/month`**, making self-hosting justified only when data residency mandates air-gapped on-premise deployment or daily call volume exceeds **50,000+ minutes/day**.

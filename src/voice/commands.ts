@@ -7,7 +7,7 @@ const cardName = (id: string) => (library as ProtocolCard[]).find((c) => c.id ==
 const set = (f: FieldKey, v: string) => `${FIELD_LABELS[f]} set to ${valueText(f, v).toLowerCase()}.`;
 
 /**
- * Dispatcher voice/text commands (works with Wispr Flow dictation, the mic button, or typing).
+ * Dispatcher voice/text commands (works with voice dictation, the mic button, or typing).
  * Examples: "khoon confirm", "saans nahi", "teen log", "location confirm",
  * "card padho", "card galat", "step ho gaya", "urgency critical".
  */
@@ -50,7 +50,7 @@ const CONFIRM = /\b(confirm|confirmed|sahi|correct|theek|ok|okay|pakka)\b|બર
 const WRONG = /\b(galat|wrong|hatao|remove|clear)\b|ખોટું|गलत|हटाओ/i;
 const NUMBERS: Record<string, string> = { ek: '1', one: '1', do: '2', two: '2', teen: '3', three: '3', char: '4', chaar: '4', four: '4', paanch: '5', five: '5' };
 
-/** Wispr Flow / dictation adds punctuation and capitals ("Not breathing.", "सांस नहीं।"). Strip them. */
+/** Voice dictation adds punctuation and capitals ("Not breathing.", "सांस नहीं।"). Strip them. */
 export function normaliseCommand(raw: string): string {
   return raw
     .toLowerCase()
