@@ -1,5 +1,60 @@
 import { WebSocketServer } from 'ws';
-import { createAsrAdapter, selectStreamingProvider, VOCABULARY_KEYTERMS } from './asrProviders.mjs';
+import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createAsrAdapter, pcmChunksToWav, selectStreamingProvider, VOCABULARY_KEYTERMS } from './asrProviders.mjs';
+
+/**
+ * Live-mic diagnostics (off by default). With DEBUG_AUDIO_DIR=debug-audio set, every live call saves exactly the
+ * audio the server received (16 kHz WAV) and a timeline of chunks, commits, partials and finals. This is how we
+ * test the real path: real mic, real room, browser processing, VAD, network, speech engine. Never enable in production.
+ */
+function createDebugRecorder(dir) {
+  if (!dir) return null;
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch {
+    return null;
+  }
+  const id = new Date().toISOString().replace(/[:.]/g, '-');
+  const t0 = Date.now();
+  const chunks = [];
+  let bytes = 0;
+  const log = (ev) => {
+    try {
+      appendFileSync(join(dir, `${id}.jsonl`), JSON.stringify({ t: Date.now() - t0, audioMs: Math.round(bytes / 32), ...ev }) + '\n');
+    } catch {
+      /* ignore */
+    }
+  };
+  const flush = () => {
+    try {
+      if (chunks.length) writeFileSync(join(dir, `${id}.wav`), pcmChunksToWav(chunks, 16000));
+    } catch {
+      /* ignore */
+    }
+  };
+  return {
+    audio(buf, meta) {
+      if (bytes > 60 * 60 * 32000) return; // cap: 1 hour
+      chunks.push(buf);
+      bytes += buf.length;
+      if (meta.commit) log({ ev: 'commit_flag', utt: meta.utteranceId });
+      if (chunks.length % 50 === 0) flush();
+    },
+    event(e) {
+      if (e.type === 'ack' || e.type === 'pong') return;
+      log({ ev: e.type, utt: e.utteranceId, text: e.text, detail: e.detail || e.error, engine: e.engine, conf: e.confidence });
+    },
+    note(ev, extra = {}) {
+      log({ ev, ...extra });
+    },
+    close() {
+      flush();
+      log({ ev: 'closed' });
+    },
+  };
+}
+
 
 const DEFAULT_MAX_PENDING_FRAMES = 64;
 const MAX_FRAME_BYTES = 128 * 1024;
@@ -194,7 +249,9 @@ export function attachStreamGateway(httpServer, options = {}) {
     let droppedFrames = 0;
     let closed = false;
 
+    const dbg = createDebugRecorder(env.DEBUG_AUDIO_DIR);
     const send = (obj) => {
+      dbg?.event(obj);
       if (closed || ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > 1024 * 1024) return; // slow client: drop telemetry instead of growing memory
       ws.send(JSON.stringify(obj));
@@ -312,6 +369,7 @@ export function attachStreamGateway(httpServer, options = {}) {
         enqueueFrame(msg.seq, rxAt, () => {
           const buf = msg.audioBase64 ? Buffer.from(msg.audioBase64, 'base64') : Buffer.alloc(0);
           if (buf.length <= MAX_FRAME_BYTES) {
+            dbg?.audio(buf, { commit: Boolean(msg.commit), utteranceId: msg.utteranceId });
             getAdapter(msg.channel).pushAudio(buf, { commit: Boolean(msg.commit), utteranceId: msg.utteranceId || null });
           }
           send({ type: 'ack', seq: msg.seq, channel: msg.channel || 'caller', serverReceivedAtMs: rxAt, serverTs: Date.now() });
@@ -320,6 +378,7 @@ export function attachStreamGateway(httpServer, options = {}) {
       }
 
       if (msg.type === 'commit') {
+        dbg?.note('commit_msg', { utt: msg.utteranceId });
         const doCommit = () => {
           if (requestedProvider !== 'local-stream-sim' && typeof consumeDailyQuota === 'function') {
             const quota = consumeDailyQuota(1);
@@ -402,6 +461,7 @@ export function attachStreamGateway(httpServer, options = {}) {
     });
 
     ws.on('close', () => {
+      dbg?.close();
       closed = true;
       frameQueue.length = 0;
       utteranceServerRxTs.clear();

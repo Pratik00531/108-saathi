@@ -141,12 +141,97 @@ export function createAsrAdapter({ provider, channel = 'caller', onEvent, env = 
   return createLocalSimAdapter({ channel, onEvent });
 }
 
+/**
+ * 108 callers speak Hindi, Gujarati, English or a mix. On noisy lines (a bus, AC, people talking nearby) a
+ * speech engine with open language detection can "hear" Russian or Turkish in the noise ("Соедините", "Kapat").
+ * We (1) tell the engine which languages to expect and (2) never pass on text written mostly in another script.
+ */
+export const EXPECTED_LANGS = (process.env.STT_LANGUAGES || 'en,hi,gu')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+export function isOutOfScopeScript(text) {
+  const letters = [...String(text || '')].filter((ch) => /\p{L}/u.test(ch));
+  if (letters.length < 2) return false;
+  // Allowed: plain Latin (English / romanised Hindi & Gujarati), Devanagari, Gujarati.
+  const ok = letters.filter((ch) => /[A-Za-z]/.test(ch) || /[\u0900-\u097F\u0A80-\u0AFF]/.test(ch)).length;
+  // Accented Latin (ğ ş ı ü é …) never appears in English or romanised Hindi/Gujarati from the engine:
+  // two such letters already mean another language (Turkish "lütfen kapatın").
+  return ok / letters.length < 0.8 || letters.length - ok >= 2;
+}
+
 function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, channel, onEvent }) {
   let ws = null;
   let wsReady = false;
   let wsFailed = false;
+  // A slow or refused realtime connect used to switch the WHOLE call to slow batch mode. Now it is retried
+  // for the next sentence after a short cool-down, so one hiccup costs one sentence, not the call.
+  let failedAt = 0;
+  const RETRY_REALTIME_AFTER_MS = 4000;
+  const recoverIfCooled = () => {
+    if (wsFailed && !closed && Date.now() - failedAt > RETRY_REALTIME_AFTER_MS) {
+      wsFailed = false;
+      ws = null;
+      wsReady = false;
+    }
+  };
+  // An idle realtime session still counts against the account's concurrent-session limit (two open tabs
+  // can block a third). Close it after 45 s without audio; the next audio reopens it.
+  let idleTimer = null;
+  const IDLE_CLOSE_MS = 45000;
+  const touchIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      try {
+        ws?.close();
+      } catch {
+        /* ignore */
+      }
+    }, IDLE_CLOSE_MS);
+    idleTimer.unref?.();
+  };
   let closed = false;
   let pcmBuffer = [];
+  // Audio of each committed sentence, in order, waiting for its realtime transcript.
+  const utterQueue = [];
+  const snapshotUtterance = () => {
+    utterQueue.push(pcmBuffer);
+    if (utterQueue.length > 8) utterQueue.shift();
+    pcmBuffer = [];
+  };
+  /**
+   * Accurate finals. Realtime ("scribe_v2_realtime") gives fast live words but is weaker on noisy, short
+   * sentences: on a real bus recording it wrote "My name Oliver" for "Am I audible?", while the batch model
+   * ("scribe_v2") got every word of the same audio. So the live words stay realtime, and the sentence that
+   * fills the incident tag is re-read once by the batch model (≈0.5–1 s). Set STT_FINAL_MODE=realtime to skip.
+   */
+  const FINAL_MODE = process.env.STT_FINAL_MODE || 'batch';
+  let finalChain = Promise.resolve();
+  const accurateText = async (chunks) => {
+    if (FINAL_MODE !== 'batch' || !chunks?.length) return null;
+    const bytes = chunks.reduce((n, c) => n + c.length, 0);
+    if (bytes < 0.4 * 32000) return null;
+    const form = new FormData();
+    form.append('model_id', batchModelId);
+    form.append('file', new Blob([pcmChunksToWav(chunks, 16000)], { type: 'audio/wav' }), 'utterance.wav');
+    form.append('tag_audio_events', 'false');
+    for (const k of getActiveBiasTerms(40)) form.append('keyterms', k);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3000);
+    try {
+      const r = await fetch(batchUrl, { method: 'POST', headers: { 'xi-api-key': apiKey }, body: form, signal: ctl.signal });
+      if (!r.ok) return null;
+      const d = await r.json();
+      const text = (d.text || '').trim();
+      if (!text || isOutOfScopeScript(text)) return null;
+      return { text, language: d.language_code || '' };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   let uncommittedBytes = 0;
   let asrSentAtMs = null;
   let connectTimer = null;
@@ -208,13 +293,14 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
       const probs = words.map((w) => (typeof w.logprob === 'number' ? Math.exp(w.logprob) : null)).filter((p) => p !== null);
       const confidence = probs.length ? probs.reduce((a, b) => a + b, 0) / probs.length : 0.85;
       if (d.text?.trim()) {
+        const unclear = isOutOfScopeScript(d.text);
         emitFinalOnce({
           type: 'final',
           utteranceId: uid,
           channel,
-          text: d.text.trim(),
+          text: unclear ? '[unclear]' : d.text.trim(),
           language: d.language_code || '',
-          confidence,
+          confidence: unclear ? 0.2 : confidence,
           engine: `ElevenLabs ${batchModelId} (stream-fallback)`,
           asrSentAtMs: sentTs,
           asrReceivedAtMs,
@@ -227,11 +313,13 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
 
   const ensureWs = () => {
     if (ws || wsFailed || closed) return;
-    const url = `wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=${encodeURIComponent(modelId)}&audio_format=pcm_16000&commit_strategy=manual`;
+    const langs = EXPECTED_LANGS.map((l) => `&secondary_languages=${encodeURIComponent(l)}`).join('');
+    const url = `wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=${encodeURIComponent(modelId)}&audio_format=pcm_16000&commit_strategy=manual${langs}`;
     ws = new WebSocket(url, { headers: { 'xi-api-key': apiKey } });
     connectTimer = setTimeout(() => {
       if (!wsReady && !wsFailed && !closed) {
         wsFailed = true;
+        failedAt = Date.now();
         pendingSend.length = 0;
         try {
           ws?.close();
@@ -249,6 +337,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
 
     ws.on('open', () => {
       clearConnectTimer();
+      touchIdle();
       wsReady = true;
       pendingBatchCommitUid = null;
       while (pendingSend.length) {
@@ -260,7 +349,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
       const asrReceivedAtMs = Date.now();
       try {
         const msg = JSON.parse(raw.toString());
-        if (msg.message_type === 'partial_transcript' && msg.text) {
+        if (msg.message_type === 'partial_transcript' && msg.text && !isOutOfScopeScript(msg.text)) {
           onEvent({
             type: 'partial',
             utteranceId: tracker.peek(),
@@ -273,25 +362,37 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
           });
         } else if (msg.message_type === 'committed_transcript') {
           const uid = tracker.consumeFinal();
-          pcmBuffer = [];
+          const audio = utterQueue.shift() ?? null;
           uncommittedBytes = 0;
           const sentTs = asrSentAtMs;
           asrSentAtMs = null;
-          if (msg.text?.trim()) {
+          const rtText = (msg.text || '').trim();
+          finalChain = finalChain.then(async () => {
+            const better = await accurateText(audio);
+            const rtUsable = rtText && !isOutOfScopeScript(rtText);
+            if (!better && rtText && !rtUsable) {
+              // Noise heard as another language: show it as unclear, never as caller words.
+              onEvent({ type: 'provider_notice', channel, detail: 'Heard speech that is not Hindi, Gujarati or English (noise?). Marked unclear; ask the caller to repeat.' });
+              emitFinalOnce({ type: 'final', utteranceId: uid, channel, text: '[unclear]', language: '', confidence: 0.2, engine: `ElevenLabs ${modelId}`, asrSentAtMs: sentTs, asrReceivedAtMs: Date.now() });
+              return;
+            }
+            const text = better?.text ?? (rtUsable ? rtText : '');
+            if (!text) return;
             emitFinalOnce({
               type: 'final',
               utteranceId: uid,
               channel,
-              text: msg.text.trim(),
-              language: msg.language_code || '',
+              text,
+              language: better?.language || msg.language_code || '',
               confidence: 0.9,
-              engine: `ElevenLabs ${modelId}`,
+              engine: better ? `ElevenLabs ${batchModelId} (accurate final)` : `ElevenLabs ${modelId}`,
               asrSentAtMs: sentTs,
-              asrReceivedAtMs,
+              asrReceivedAtMs: Date.now(),
             });
-          }
+          });
         } else if (msg.message_type === 'error' || msg.error) {
           wsFailed = true;
+          failedAt = Date.now();
           clearConnectTimer();
           pendingSend.length = 0;
           onEvent({
@@ -312,6 +413,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
     ws.on('error', (err) => {
       clearConnectTimer();
       wsFailed = true;
+      failedAt = Date.now();
       wsReady = false;
       pendingSend.length = 0;
       onEvent({ type: 'provider_notice', channel, detail: `Realtime WS fallback (${err.message})` });
@@ -334,6 +436,8 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
     provider: 'elevenlabs-realtime',
     pushAudio(pcmBuf, { commit = false, utteranceId = null } = {}) {
       if (closed) return;
+      recoverIfCooled();
+      touchIdle();
       if (utteranceId) tracker.onAudio(utteranceId);
       pcmBuffer.push(pcmBuf);
       uncommittedBytes += pcmBuf.length;
@@ -353,6 +457,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
             }),
           );
           if (!wsReady) pendingBatchCommitUid = utteranceId || tracker.peek();
+          else snapshotUtterance();
           uncommittedBytes = 0;
           return;
         }
@@ -367,6 +472,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
         );
         if (commit) {
           if (!wsReady) pendingBatchCommitUid = utteranceId || tracker.peek();
+          else if (shouldCommit) snapshotUtterance();
           uncommittedBytes = 0;
         }
       } else if (commit) {
@@ -418,11 +524,13 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
           }),
         );
       }
+      snapshotUtterance();
       uncommittedBytes = 0;
     },
     close() {
       closed = true;
       clearConnectTimer();
+      if (idleTimer) clearTimeout(idleTimer);
       pcmBuffer = [];
       pendingSend.length = 0;
       try {
@@ -434,9 +542,25 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
   };
 }
 
+/**
+ * Sarvam Saaras (Indian-language speech model: Hindi, Gujarati and 20 more, code-mixed, noisy phone audio).
+ * Protocol checked against the official sarvamai SDK (v1.1.23): wss://api.sarvam.ai/speech-to-text/ws,
+ * header "Api-Subscription-Key", audio sent as {audio:{data,sample_rate,encoding}}, {type:"flush"} to finish a
+ * sentence (needs flush_signal=true), results as {type:"data", data:{transcript, language_code}} and
+ * {type:"events", data:{signal_type:"START_SPEECH"|"END_SPEECH"}}.
+ */
 function createSarvamAdapter({ apiKey, channel, onEvent, env }) {
   const model = env.SARVAM_MODEL || 'saaras:v3';
-  const url = `wss://api.sarvam.ai/speech-to-text/ws?model=${encodeURIComponent(model)}&language-code=unknown&sample_rate=16000&vad_signals=true`;
+  const params = new URLSearchParams({
+    'language-code': env.SARVAM_LANGUAGE || 'unknown',
+    model,
+    mode: env.SARVAM_MODE || 'transcribe',
+    sample_rate: '16000',
+    vad_signals: 'true',
+    flush_signal: 'true',
+    high_vad_sensitivity: 'true',
+  });
+  const url = `wss://api.sarvam.ai/speech-to-text/ws?${params}`;
   let ws = null;
   let ready = false;
   let closed = false;
@@ -444,122 +568,143 @@ function createSarvamAdapter({ apiKey, channel, onEvent, env }) {
   let keepAliveTimer = null;
   let reconnectTimer = null;
   let reconnectAttempts = 0;
+  let idleTimer = null;
   const tracker = createUtteranceTracker();
   const queue = [];
+  const engine = `Sarvam ${model}`;
 
   const clearTimers = () => {
-    if (keepAliveTimer) {
-      clearInterval(keepAliveTimer);
-      keepAliveTimer = null;
-    }
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+    if (keepAliveTimer) clearInterval(keepAliveTimer);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (idleTimer) clearTimeout(idleTimer);
+    keepAliveTimer = reconnectTimer = idleTimer = null;
+  };
+  // Same rule as ElevenLabs: do not hold an idle session open (it counts against concurrency limits).
+  const touchIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      try {
+        ws?.close(1000);
+      } catch {
+        /* ignore */
+      }
+    }, 45000);
+    idleTimer.unref?.();
+  };
+
+  const sendNow = (payload) => {
+    if (ready && ws?.readyState === WebSocket.OPEN) {
+      if (asrSentAtMs === null) asrSentAtMs = Date.now();
+      ws.send(payload);
+    } else {
+      if (queue.length < 120) queue.push(payload); // ~12 s of audio while (re)connecting
+      connect();
     }
   };
 
   const connect = () => {
-    if (closed) return;
-    ws = new WebSocket(url, { headers: { 'Api-Subscription-Key': apiKey } });
-    ws.on('open', () => {
+    if (closed || ws) return;
+    ws = new WebSocket(url, [`api-subscription-key.${apiKey}`], { headers: { 'Api-Subscription-Key': apiKey } });
+    const sock = ws;
+    sock.on('open', () => {
       ready = true;
       reconnectAttempts = 0;
+      touchIdle();
       keepAliveTimer = setInterval(() => {
-        if (ws?.readyState === WebSocket.OPEN) {
+        if (sock.readyState === WebSocket.OPEN) {
           try {
-            ws.ping();
+            sock.ping();
           } catch {
             /* ignore */
           }
         }
       }, 10000);
-      while (queue.length && ws.readyState === WebSocket.OPEN) {
+      while (queue.length && sock.readyState === WebSocket.OPEN) {
         if (asrSentAtMs === null) asrSentAtMs = Date.now();
-        ws.send(queue.shift());
+        sock.send(queue.shift());
       }
     });
-    ws.on('message', (raw) => {
+    sock.on('unexpected-response', (_req, res) => {
+      if (res.statusCode === 401 || res.statusCode === 403) reconnectAttempts = MAX_RECONNECT_ATTEMPTS;
+      onEvent({ type: 'provider_notice', channel, detail: res.statusCode === 403 ? 'Sarvam rejected the API key (403).' : `Sarvam connect failed (HTTP ${res.statusCode}).` });
+    });
+    sock.on('message', (raw) => {
       const asrReceivedAtMs = Date.now();
+      let msg;
       try {
-        const msg = JSON.parse(raw.toString());
-        const transcript = msg?.data?.transcript || msg?.transcript;
-        if (!transcript) return;
-        const isFinal = msg.type === 'data' || msg.is_final === true;
-        const utteranceId = isFinal ? tracker.consumeFinal() : tracker.peek();
-        onEvent({
-          type: isFinal ? 'final' : 'partial',
-          utteranceId,
-          channel,
-          text: transcript,
-          language: msg?.data?.language_code || '',
-          confidence: 0.88,
-          engine: `Sarvam ${model}`,
-          asrSentAtMs,
-          asrReceivedAtMs,
-        });
-        if (isFinal) asrSentAtMs = null;
+        msg = JSON.parse(raw.toString());
       } catch {
-        /* ignore */
+        return;
       }
+      if (msg?.type === 'error') {
+        onEvent({ type: 'provider_notice', channel, detail: `Sarvam: ${msg?.data?.message || msg?.data?.error || 'error'}` });
+        return;
+      }
+      if (msg?.type === 'events') {
+        if (msg?.data?.signal_type === 'START_SPEECH') onEvent({ type: 'partial', utteranceId: tracker.peek(), channel, text: '…', confidence: 0.5, engine, asrSentAtMs, asrReceivedAtMs });
+        return;
+      }
+      const transcript = (msg?.data?.transcript || '').trim();
+      if (msg?.type !== 'data' || !transcript) return;
+      const utteranceId = tracker.consumeFinal();
+      const unclear = isOutOfScopeScript(transcript);
+      onEvent({
+        type: 'final',
+        utteranceId,
+        channel,
+        text: unclear ? '[unclear]' : transcript,
+        language: String(msg?.data?.language_code || '').slice(0, 2),
+        confidence: unclear ? 0.2 : 0.9,
+        engine,
+        asrSentAtMs,
+        asrReceivedAtMs,
+      });
+      asrSentAtMs = null;
     });
-    ws.on('error', (e) => onEvent({ type: 'error', channel, error: `Sarvam WS error: ${e.message}` }));
-    ws.on('close', () => {
+    sock.on('error', (e) => onEvent({ type: 'provider_notice', channel, detail: `Sarvam connection error: ${e.message}` }));
+    sock.on('close', (code) => {
       ready = false;
-      if (keepAliveTimer) {
-        clearInterval(keepAliveTimer);
-        keepAliveTimer = null;
-      }
-      ws = null;
-      if (closed) return;
+      if (keepAliveTimer) clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+      if (ws === sock) ws = null;
+      if (closed || code === 1000 || code === 4000) return; // normal / idle close or bad parameter: reopen on next audio
       if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
         reconnectAttempts += 1;
-        const delayMs = 500 * 2 ** (reconnectAttempts - 1);
-        onEvent({ type: 'provider_notice', channel, detail: `Sarvam WS closed; reconnecting (${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})` });
         reconnectTimer = setTimeout(() => {
           reconnectTimer = null;
           connect();
-        }, delayMs);
+        }, 400 * 2 ** (reconnectAttempts - 1));
       } else {
-        onEvent({ type: 'error', channel, error: 'Sarvam WS closed after maximum reconnect attempts.' });
+        onEvent({ type: 'error', channel, error: 'Sarvam connection closed after several retries.' });
       }
     });
   };
 
   connect();
 
+  const audioMsg = (pcmBuf) =>
+    JSON.stringify({ audio: { data: pcmChunksToWav([pcmBuf], 16000).toString('base64'), sample_rate: 16000, encoding: 'audio/wav' } });
+
   return {
     provider: 'sarvam-streaming',
-    pushAudio(pcmBuf, { utteranceId = null } = {}) {
+    pushAudio(pcmBuf, { commit = false, utteranceId = null } = {}) {
       if (closed) return;
       if (utteranceId) tracker.onAudio(utteranceId);
-      const wavChunk = pcmChunksToWav([pcmBuf], 16000);
-      const payload = JSON.stringify({
-        audio: {
-          data: wavChunk.toString('base64'),
-          sample_rate: '16000',
-          encoding: 'audio/wav',
-        },
-      });
-      if (ready && ws?.readyState === WebSocket.OPEN) {
-        if (asrSentAtMs === null) asrSentAtMs = Date.now();
-        ws.send(payload);
-      } else if (queue.length < 32) {
-        queue.push(payload);
-      }
+      touchIdle();
+      sendNow(audioMsg(pcmBuf));
+      if (commit) sendNow(JSON.stringify({ type: 'flush' }));
     },
     commit(utteranceId = null) {
       if (closed) return;
       if (utteranceId) tracker.onAudio(utteranceId);
-      if (ready && ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'flush' }));
-      }
+      sendNow(JSON.stringify({ type: 'flush' }));
     },
     close() {
       closed = true;
       clearTimers();
       queue.length = 0;
       try {
-        ws?.close();
+        ws?.close(1000);
       } catch {
         /* ignore */
       }

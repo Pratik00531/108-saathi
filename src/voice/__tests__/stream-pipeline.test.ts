@@ -221,4 +221,58 @@ describe('WebSocket streaming gateway (/ws/stream)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('surfaces provider_notice details (e.g. rejected Sarvam API key) via onError', async () => {
+    class NoticeWebSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = NoticeWebSocket.OPEN;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) {
+        queueMicrotask(() => {
+          this.onopen?.();
+          this.onmessage?.({
+            data: JSON.stringify({
+              type: 'provider_notice',
+              channel: 'caller',
+              detail: 'Sarvam rejected the API key (403).',
+            }),
+          });
+        });
+      }
+      send() {}
+      close() {
+        this.readyState = NoticeWebSocket.CLOSED;
+      }
+    }
+
+    vi.stubGlobal('WebSocket', NoticeWebSocket);
+    try {
+      const errors: string[] = [];
+      const client = new StreamCallClient(
+        {
+          onStateChange: () => undefined,
+          onSpeaking: () => undefined,
+          onPartial: () => undefined,
+          onFinal: () => undefined,
+          onError: (m) => errors.push(m),
+        },
+        { wsUrl: 'ws://127.0.0.1:9/ws/stream' },
+      );
+
+      client.connectSocket();
+      await Promise.resolve();
+      await Promise.resolve();
+      client.stop();
+
+      expect(errors).toContain('Sarvam rejected the API key (403).');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { getActiveBiasTerms, selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
+import { getActiveBiasTerms, isOutOfScopeScript, selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
 import { addServerDictionaryEntry, loadServerDictionary, removeServerDictionaryEntry } from './server/districtDictionary.mjs';
 import { attachStreamGateway, isOriginAllowed, resolveAllowedOrigins } from './server/streamGateway.mjs';
 
@@ -215,6 +215,12 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
     if (prior && /^(hi|gu|en)$/.test(prior) && result.languageConfidence < 0.6 && !result.language.startsWith(prior)) {
       const retry = await call(prior);
       if (retry.text) result = { ...retry, languageConfidence: result.languageConfidence, retriedWith: prior };
+    }
+    // Noise transcribed as Russian/Turkish/etc.: retry once in the expected language, else return nothing.
+    if (isOutOfScopeScript(result.text)) {
+      const lang = prior && /^(hi|gu|en)$/.test(prior) ? prior : 'hi';
+      const retry = await call(lang);
+      result = isOutOfScopeScript(retry.text) ? { ...retry, text: '', unclear: true } : { ...retry, retriedWith: lang };
     }
     return json(res, 200, { ...result, engine: `ElevenLabs ${STT_MODEL}` });
   } catch (e) {

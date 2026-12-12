@@ -94,7 +94,9 @@ export class StreamCallClient {
     const host = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
     const providerParam = opts.provider ? `?provider=${encodeURIComponent(opts.provider)}` : '';
     this.wsUrl = opts.wsUrl ?? `${proto}//${host}/ws/stream${providerParam}`;
-    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 350 });
+    // 900 ms: people pause mid-sentence ("Hello… am I audible?"). A 350 ms hangover cut every pause into a separate
+    // 0.3–0.8 s fragment, and each fragment was transcribed alone, without context ("My name Oliver").
+    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 900 });
   }
 
   async startMicrophone(): Promise<boolean> {
@@ -145,31 +147,29 @@ export class StreamCallClient {
         const vadRes = this.vad.processFrame(pcm);
 
         if (vadRes.speechStarted) {
-          this.utteranceCounter += 1;
-          this.currentUtteranceId = `${this.sessionId}-utt-${this.utteranceCounter}`;
+          // The utterance id changes after each commit (below), so the frames streamed between two
+          // commits, including the quiet lead-in, all belong to the sentence that follows.
           this.speechStartedAtMs = micCaptureMs;
           this.utteranceTimestamps.set(this.currentUtteranceId, { micCaptureMs, chunkCreatedMs, wsSentMs: null });
           this.handlers.onSpeaking(true);
         }
 
-        if (vadRes.emitFrames.length > 0) {
-          vadRes.emitFrames.forEach((frame, idx) => {
-            this.sendOrBufferFrame({
-              utteranceId: this.currentUtteranceId,
-              pcm: frame,
-              commit: vadRes.speechEnded && idx === vadRes.emitFrames.length - 1,
-              micCaptureMs,
-              chunkCreatedMs,
-            });
-          });
-        }
+        // Stream EVERY frame, not only frames our VAD thinks are speech. In a bus or a control room our VAD
+        // misses quiet or noisy words; the speech engine hears them if it gets the audio. The VAD now only
+        // decides when a sentence has ended (commit) and drives the "speaking" indicator.
+        this.sendOrBufferFrame({
+          utteranceId: this.currentUtteranceId,
+          pcm,
+          commit: vadRes.speechEnded,
+          micCaptureMs,
+          chunkCreatedMs,
+        });
 
         if (vadRes.speechEnded) {
           this.speechEndedAtMs = Date.now();
           this.handlers.onSpeaking(false);
-          if (vadRes.emitFrames.length === 0) {
-            this.sendControl({ type: 'commit', channel: this.channel, utteranceId: this.currentUtteranceId });
-          }
+          this.utteranceCounter += 1;
+          this.currentUtteranceId = `${this.sessionId}-utt-${this.utteranceCounter}`;
         }
       }
     };
@@ -275,6 +275,8 @@ export class StreamCallClient {
           this.utteranceTimestamps.delete(uid);
         } else if (msg.type === 'backpressure') {
           this.handlers.onBackpressure?.(msg.droppedFrames ?? 1);
+        } else if (msg.type === 'provider_notice' && msg.detail) {
+          this.handlers.onError(msg.detail);
         } else if (msg.type === 'error') {
           this.handlers.onError(msg.error || 'Streaming ASR error');
         }
