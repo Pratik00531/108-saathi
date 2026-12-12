@@ -4,7 +4,7 @@
     "priority": 1,
     "title": {
       "en": "Not breathing – hands-only CPR",
-      "hi": "Saans nahi – haath se CPR",
+      "hi": "साँस नहीं चल रही – हाथों से सीपीआर (CPR)",
       "gu": "શ્વાસ નથી – હાથથી CPR"
     },
     "requiredTriggers": {
@@ -20,10 +20,10 @@
         "Do not stop until the ambulance team takes over."
       ],
       "hi": [
-        "Unhe seedha peeth ke bal sakht zameen par lita dijiye.",
-        "Ek haath ki hatheli ka nichla hissa chhati ke beech mein rakhiye, doosra haath uske upar.",
-        "Zor se aur tezi se dabaiye, har second mein lagbhag 2 baar. Mere saath ginti kijiye.",
-        "Ambulance team aane tak rukiye mat."
+        "उन्हें सीधे पीठ के बल सख्त ज़मीन पर लिटा दीजिए।",
+        "एक हाथ की हथेली का निचला हिस्सा छाती के बीच में रखिए, और दूसरा हाथ उसके ऊपर रखिए।",
+        "ज़ोर से और तेज़ी से दबाइए, हर सेकंड में लगभग 2 बार। मेरे साथ गिनती कीजिए।",
+        "एम्बुलेंस टीम के पहुँचने तक रुकिए मत।"
       ],
       "gu": [
         "તેમને સીધા પીઠ પર સખત જમીન પર સુવડાવો.",
@@ -38,8 +38,8 @@
         "Do NOT give water or anything by mouth."
       ],
       "hi": [
-        "Nabz dekhne ke liye mat rukiye.",
-        "Muh mein paani ya kuch bhi mat dijiye."
+        "नब्ज़ देखने के लिए मत रुकिए।",
+        "मुँह में पानी या कुछ भी मत दीजिए।"
       ],
       "gu": [
         "નાડી તપાસવા માટે અટકશો નહીં.",
@@ -51,7 +51,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Is the person breathing now? Is the chest moving?",
-      "hi": "Kya ab woh saans le rahe hain? Chhati hil rahi hai?",
+      "hi": "क्या अब वे साँस ले रहे हैं? क्या छाती हिल रही है?",
       "gu": "શું હવે તેઓ શ્વાસ લે છે? છાતી હલે છે?"
     }
   },
@@ -60,7 +60,7 @@
     "priority": 2,
     "title": {
       "en": "Choking (adult)",
-      "hi": "Gale mein atakna",
+      "hi": "गले में कुछ अटकना (वयस्क)",
       "gu": "ગળામાં અટકવું"
     },
     "requiredTriggers": {
@@ -75,9 +75,9 @@
         "Tell me immediately if they become unconscious."
       ],
       "hi": [
-        "Agar woh khaans pa rahe hain, toh zor se khaanste rehne ko kahiye.",
-        "Agar khaans, bol ya saans nahi le pa rahe: aage jhukaiye aur kandhon ke beech peeth par 5 baar zor se thapki dijiye.",
-        "Agar woh behosh ho jaayein toh mujhe turant bataiye."
+        "यदि वे खाँस पा रहे हैं, तो ज़ोर से खाँसते रहने को कहिए।",
+        "यदि वे खाँस, बोल या साँस नहीं ले पा रहे: आगे झुकाइए और दोनों कंधों के बीच पीठ पर 5 बार ज़ोर से थपकी दीजिए।",
+        "यदि वे बेहोश हो जाएँ तो मुझे तुरंत बताइए।"
       ],
       "gu": [
         "જો તેઓ ખાંસી ખાઈ શકે, તો જોરથી ખાંસતા રહેવા કહો.",
@@ -91,8 +91,8 @@
         "Do NOT give water."
       ],
       "hi": [
-        "Bina dekhe muh mein ungli mat daaliye.",
-        "Paani mat dijiye."
+        "बिना देखे मुँह में उँगली मत डालिए।",
+        "पानी मत दीजिए।"
       ],
       "gu": [
         "જોયા વગર મોઢામાં આંગળી નાખશો નહીં.",
@@ -104,7 +104,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Has the food come out? Can they cough or speak now?",
-      "hi": "Kya khana bahar aaya? Kya ab woh khaans ya bol pa rahe hain?",
+      "hi": "क्या खाना बाहर आया? क्या अब वे खाँस या बोल पा रहे हैं?",
       "gu": "શું ખોરાક બહાર આવ્યો? શું હવે તેઓ ખાંસી કે બોલી શકે છે?"
     }
   },
@@ -113,7 +113,7 @@
     "priority": 3,
     "title": {
       "en": "Severe bleeding",
-      "hi": "Zyada khoon behna",
+      "hi": "अधिक खून बहना",
       "gu": "વધુ લોહી વહેવું"
     },
     "requiredTriggers": {
@@ -129,9 +129,9 @@
         "If the cloth soaks through, put another cloth on top and keep pressing."
       ],
       "hi": [
-        "Ek saaf kapda lekar ghaav par zor se dabaiye.",
-        "Dabaate rahiye. Dekhne ke liye kapda mat uthaiye.",
-        "Agar kapda bheeg jaaye, toh uske upar doosra kapda rakhiye aur dabaate rahiye."
+        "एक साफ़ कपड़ा लेकर घाव पर ज़ोर से दबाइए।",
+        "लगातार दबाए रखिए। देखने के लिए कपड़ा मत उठाइए।",
+        "यदि कपड़ा भीग जाए, तो उसके ऊपर दूसरा कपड़ा रखिए और दबाते रहिए।"
       ],
       "gu": [
         "એક સાફ કપડું લઈને ઘા પર જોરથી દબાવો.",
@@ -145,8 +145,8 @@
         "Do NOT remove the soaked cloth."
       ],
       "hi": [
-        "Ghaav mein phansi koi cheez mat nikaliye.",
-        "Bheega hua kapda mat hataiye."
+        "घाव में फँसी कोई चीज़ मत निकालिए।",
+        "भीगा हुआ कपड़ा मत हटाइए।"
       ],
       "gu": [
         "ઘામાં ફસાયેલી કોઈ વસ્તુ કાઢશો નહીં.",
@@ -158,7 +158,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Is the bleeding less now? Are they still awake?",
-      "hi": "Kya khoon ab kam hua? Kya woh abhi bhi hosh mein hain?",
+      "hi": "क्या खून बहना कम हुआ है? क्या वे अभी भी होश में हैं?",
       "gu": "શું લોહી હવે ઓછું થયું? શું તેઓ હજી ભાનમાં છે?"
     }
   },
@@ -167,7 +167,7 @@
     "priority": 4,
     "title": {
       "en": "Unconscious but breathing",
-      "hi": "Behosh, par saans chal rahi",
+      "hi": "बेहोश, पर साँस चल रही है",
       "gu": "બેભાન, પણ શ્વાસ ચાલે છે"
     },
     "requiredTriggers": {
@@ -185,9 +185,9 @@
         "Tell me immediately if breathing stops."
       ],
       "hi": [
-        "Dheere se unhe karvat par lita dijiye, upar wala ghutna muda hua, sar thoda peeche.",
-        "Unki saans par nazar rakhiye.",
-        "Agar saans ruk jaaye toh mujhe turant bataiye."
+        "धीरे से उन्हें करवट के बल लिटा दीजिए, ऊपर वाला घुटना मोड़ दें और सिर थोड़ा पीछे रखें।",
+        "उनकी साँस पर लगातार नज़र रखिए।",
+        "यदि साँस रुक जाए तो मुझे तुरंत बताइए।"
       ],
       "gu": [
         "ધીમેથી તેમને પડખે સુવડાવો, ઉપરનો પગ ઘૂંટણેથી વાળેલો રાખો, માથું થોડું પાછળ.",
@@ -202,9 +202,9 @@
         "Do NOT move them if a neck or back injury is possible, unless they are vomiting."
       ],
       "hi": [
-        "Paani ya khaana mat dijiye.",
-        "Unhe akela mat chhodiye.",
-        "Gardan ya peeth mein chot ho sakti hai toh mat hilaiye, jab tak ulti na ho."
+        "पानी या खाना मत दीजिए।",
+        "उन्हें अकेला मत छोड़िए।",
+        "यदि गर्दन या पीठ में चोट की संभावना हो तो उन्हें मत हिलाइए, जब तक उल्टी न हो।"
       ],
       "gu": [
         "પાણી કે ખાવાનું આપશો નહીં.",
@@ -217,7 +217,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Are they still breathing? Tell me if it stops.",
-      "hi": "Kya saans abhi bhi chal rahi hai? Ruk jaaye toh turant bataiye.",
+      "hi": "क्या साँस अभी भी चल रही है? रुक जाए तो तुरंत बताइए।",
       "gu": "શું શ્વાસ હજી ચાલે છે? બંધ થાય તો તરત કહો."
     }
   },
@@ -226,7 +226,7 @@
     "priority": 5,
     "title": {
       "en": "Labour / delivery",
-      "hi": "Prasav / delivery",
+      "hi": "प्रसव / डिलीवरी",
       "gu": "પ્રસૂતિ / ડિલિવરી"
     },
     "requiredTriggers": {
@@ -241,9 +241,9 @@
         "If the baby is born, keep the baby warm against the mother's skin and cover both."
       ],
       "hi": [
-        "Unhe baayi karvat par ya jaise aaram ho waise lita dijiye.",
-        "Saaf kapde ya towel taiyaar rakhiye.",
-        "Agar baccha paida ho jaaye, toh use maa ke sharir (skin) se lagaakar garam rakhiye aur dono ko dhak dijiye."
+        "उन्हें बाईं करवट पर या जैसे आराम हो वैसे लिटा दीजिए।",
+        "साफ़ कपड़े या तौलिया तैयार रखिए।",
+        "यदि बच्चा पैदा हो जाए, तो उसे माँ के शरीर (त्वचा) से लगाकर गर्म रखिए और दोनों को ढक दीजिए।"
       ],
       "gu": [
         "તેમને ડાબા પડખે અથવા જેમ આરામ લાગે તેમ સુવડાવો.",
@@ -257,8 +257,8 @@
         "Do NOT cut the cord."
       ],
       "hi": [
-        "Bacche ya naal ko mat kheenchiye.",
-        "Naal mat kaatiye."
+        "बच्चे या नाल को मत खींचिए।",
+        "नाल मत काटिए।"
       ],
       "gu": [
         "બાળક કે નાળ ખેંચશો નહીં.",
@@ -270,7 +270,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Can you see the baby's head? How often are the pains coming?",
-      "hi": "Kya bachche ka sir dikh raha hai? Dard kitni der mein aa raha hai?",
+      "hi": "क्या बच्चे का सिर दिखाई दे रहा है? दर्द कितनी-कितनी देर में आ रहा है?",
       "gu": "શું બાળકનું માથું દેખાય છે? દુખાવો કેટલી વારે આવે છે?"
     }
   },
@@ -279,7 +279,7 @@
     "priority": 6,
     "title": {
       "en": "Burns",
-      "hi": "Jalna",
+      "hi": "जलना / झुलसना",
       "gu": "દાઝવું"
     },
     "requiredTriggers": {
@@ -294,9 +294,9 @@
         "Cover loosely with a clean cloth or plastic wrap."
       ],
       "hi": [
-        "Agar surakshit ho toh aag ya garam cheez se door ho jaiye.",
-        "Jale hue hisse ko kam se kam 20 minute tak nal ke thande behte paani mein rakhiye.",
-        "Saaf kapde ya plastic wrap se dheela dhak dijiye."
+        "यदि सुरक्षित हो तो आग या गर्म वस्तु से दूर हट जाइए।",
+        "जले हुए हिस्से को कम से कम 20 मिनट तक नल के ठंडे बहते पानी के नीचे रखिए।",
+        "साफ़ कपड़े या प्लास्टिक रैप से ढीला ढक दीजिए।"
       ],
       "gu": [
         "જો સુરક્ષિત હોય તો આગ કે ગરમ વસ્તુથી દૂર થાઓ.",
@@ -311,9 +311,9 @@
         "Do NOT pull off clothing stuck to the burn."
       ],
       "hi": [
-        "Baraf, toothpaste, ghee ya tel mat lagaiye.",
-        "Chhaale mat phodiye.",
-        "Chipke hue kapde mat kheenchiye."
+        "बर्फ़, टूथपेस्ट, घी या तेल मत लगाइए।",
+        "छाले मत फोड़िए।",
+        "जले हिस्से से चिपके हुए कपड़े मत खींचिए।"
       ],
       "gu": [
         "બરફ, ટૂથપેસ્ટ, ઘી કે તેલ લગાવશો નહીં.",
@@ -326,7 +326,7 @@
     "reviewStatus": "DRAFT – language reviewed, pending clinical sign-off",
     "recheck": {
       "en": "Is cool water still running on the burn? Are they breathing normally?",
-      "hi": "Kya jale hisse par abhi bhi thanda paani daal rahe hain? Saans theek chal rahi hai?",
+      "hi": "क्या जले हिस्से पर अभी भी ठंडा पानी बह रहा है? क्या वे सामान्य रूप से साँस ले रहे हैं?",
       "gu": "શું દાઝેલા ભાગ પર હજી ઠંડું પાણી રેડો છો? શ્વાસ બરાબર ચાલે છે?"
     }
   }

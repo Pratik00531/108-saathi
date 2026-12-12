@@ -143,8 +143,8 @@ describe('108 Saathi – full UI and safety QA', () => {
     // no CPR card is offered or read on a conflicting answer...
     expect(container.querySelector('.sheet .offer, .sheet .reading')).toBeNull();
     expect(container.textContent).toContain('Settle the conflicting answer');
-    // ...but the escalation watch tells the dispatcher exactly what to re-check
-    expect(container.querySelector('.alert.escalate')?.textContent).toMatch(/Ask now: Kya woh saans le rahe hain/);
+    // ...but the escalation watch tells the dispatcher exactly what to re-check (proper English by default)
+    expect(container.querySelector('.alert.escalate')?.textContent).toMatch(/Ask now: Are they breathing/);
 
     await runCommand('saans nahi');
     expect(row(container, 'Breathing').textContent).toContain('Confirmed by you');
@@ -152,14 +152,31 @@ describe('108 Saathi – full UI and safety QA', () => {
     expect(container.textContent).toContain('Not breathing – hands-only CPR');
   });
 
-  it('Gujarati labour: negation keeps bleeding at "no" and asks in Gujarati', async () => {
+  it('Gujarati labour: negation keeps bleeding at "no" and language selector switches cleanly between EN, HI, and GU', async () => {
     await act(async () => container.querySelector<HTMLElement>('.demo-menu summary')!.click());
     await playFromMenu('Gujarati – labour', 60);
     expect(row(container, 'Bleeding').textContent).toContain('No bleeding');
     expect(container.querySelector('.u-level')?.textContent).toBe('Serious');
     expect(container.textContent).toContain('Labour / delivery');
-    // The next question is shown in Gujarati, the caller's language (as the follow-up under the first-aid offer).
+    // Defaults to proper English on startup
+    expect(container.querySelector('section.next')?.textContent).toContain('Labour / delivery');
+
+    const langSelect = container.querySelector('select[aria-label="Display language"]') as HTMLSelectElement;
+    expect(langSelect.value).toBe('en');
+
+    // Switch UI language to Gujarati and verify Gujarati script appears
+    await act(async () => {
+      langSelect.value = 'gu';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     expect(container.querySelector('section.next')?.textContent).toMatch(/[઀-૿]/);
+
+    // Switch UI language to proper Hindi and verify Devanagari script (no Romanized Hinglish)
+    await act(async () => {
+      langSelect.value = 'hi';
+      langSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(container.querySelector('section.next')?.textContent).toMatch(/[ऀ-ॿ]/);
   });
 
   it('English choking: choking card from the English call', async () => {

@@ -34,13 +34,13 @@ export function computeUrgency(fields: CaseFields): UrgencyResult {
 
 /** Fixed clarifying-question bank. These are NOT medical instructions. */
 const QUESTIONS: Record<FieldKey, Record<'hi' | 'gu' | 'en', string>> = {
-  breathing: { hi: 'Kya woh saans le rahe hain? Chhati upar-neeche ho rahi hai?', gu: 'શું તેઓ શ્વાસ લે છે? છાતી ઉપર-નીચે થાય છે?', en: 'Are they breathing? Is the chest moving up and down?' },
-  conscious: { hi: 'Kya woh aankh khol rahe hain? Aapse baat kar rahe hain?', gu: 'શું તેઓ આંખ ખોલે છે? તમારી સાથે વાત કરે છે?', en: 'Are they awake? Can they talk to you?' },
-  bleeding: { hi: 'Kahin se khoon nikal raha hai? Kitna?', gu: 'ક્યાંયથી લોહી નીકળે છે? કેટલું?', en: 'Is there any bleeding? How much?' },
-  location: { hi: 'Aap kis area mein hain? Paas mein koi bada landmark?', gu: 'તમે કયા વિસ્તારમાં છો? નજીકમાં કોઈ મોટું સ્થળ?', en: 'Which area are you in? Any big landmark nearby?' },
-  patients: { hi: 'Kitne log ghayal hain?', gu: 'કેટલા લોકોને વાગ્યું છે?', en: 'How many people are hurt?' },
-  incident: { hi: 'Kya hua hai? Thoda bataiye.', gu: 'શું થયું છે? થોડું કહો.', en: 'What happened? Please tell me.' },
-  callback: { hi: 'Aapka phone number bata dijiye, agar call kat jaaye.', gu: 'કોલ કપાઈ જાય તો તમારો નંબર આપો.', en: 'Please tell me your number in case the call drops.' },
+  breathing: { hi: 'क्या वे साँस ले रहे हैं? क्या छाती ऊपर-नीचे हो रही है?', gu: 'શું તેઓ શ્વાસ લે છે? છાતી ઉપર-નીચે થાય છે?', en: 'Are they breathing? Is the chest moving up and down?' },
+  conscious: { hi: 'क्या वे आँखें खोल रहे हैं? क्या आपसे बात कर रहे हैं?', gu: 'શું તેઓ આંખ ખોલે છે? તમારી સાથે વાત કરે છે?', en: 'Are they awake? Can they talk to you?' },
+  bleeding: { hi: 'कहीं से खून निकल रहा है? कितना?', gu: 'ક્યાંયથી લોહી નીકળે છે? કેટલું?', en: 'Is there any bleeding? How much?' },
+  location: { hi: 'आप किस इलाके में हैं? पास में कोई बड़ा लैंडमार्क बताइए?', gu: 'તમે કયા વિસ્તારમાં છો? નજીકમાં કોઈ મોટું સ્થળ?', en: 'Which area are you in? Any big landmark nearby?' },
+  patients: { hi: 'कितने लोग घायल हैं?', gu: 'કેટલા લોકોને વાગ્યું છે?', en: 'How many people are hurt?' },
+  incident: { hi: 'क्या हुआ है? कृपया विस्तार से बताइए।', gu: 'શું થયું છે? થોડું કહો.', en: 'What happened? Please tell me.' },
+  callback: { hi: 'कृपया अपना फ़ोन नंबर बता दीजिए, ताकि कॉल कटने पर संपर्क किया जा सके।', gu: 'કોલ કપાઈ જાય તો તમારો નંબર આપો.', en: 'Please tell me your number in case the call drops.' },
 };
 
 const ASK_ORDER: FieldKey[] = ['breathing', 'conscious', 'location', 'bleeding', 'incident', 'patients', 'callback'];
@@ -53,12 +53,12 @@ export interface AskNext {
 
 export function callerLanguage(state: CaseState): 'hi' | 'gu' | 'en' {
   const last = [...state.lines].reverse().find((l) => l.speaker === 'caller');
-  const lang: Lang = last?.lang ?? 'hi';
-  return lang === 'gu' ? 'gu' : lang === 'en' ? 'en' : 'hi';
+  const lang: Lang = last?.lang ?? 'en';
+  return lang === 'gu' ? 'gu' : lang === 'hi' ? 'hi' : 'en';
 }
 
-export function computeAskNext(state: CaseState): AskNext | null {
-  const lang = callerLanguage(state);
+export function computeAskNext(state: CaseState, displayLang?: 'hi' | 'gu' | 'en'): AskNext | null {
+  const lang = displayLang ?? callerLanguage(state);
   const conflict = ASK_ORDER.find((k) => state.fields[k].status === 'conflict');
   if (conflict) return { field: conflict, reason: 'the caller gave two answers, ask again', question: QUESTIONS[conflict][lang] };
   for (const k of ASK_ORDER) {
@@ -67,7 +67,7 @@ export function computeAskNext(state: CaseState): AskNext | null {
     if (f.status === 'unknown') return { field: k, reason: 'not said yet', question: QUESTIONS[k][lang] };
     if (k === 'location' && f.status === 'guess' && f.value) {
       const place = f.value.split(' · ').join(', ');
-      const readBack = { hi: `Main dohra raha hoon: ${place}. Sahi hai?`, gu: `હું ફરી કહું છું: ${place}. બરાબર છે?`, en: `Let me repeat: ${place}. Is that right?` };
+      const readBack = { hi: `मैं दोहरा रहा हूँ: ${place}। क्या यह सही है?`, gu: `હું ફરી કહું છું: ${place}. બરાબર છે?`, en: `Let me repeat: ${place}. Is that right?` };
       return { field: k, reason: 'not confirmed yet, read it back to the caller', question: readBack[lang] };
     }
   }
@@ -104,8 +104,8 @@ export interface Escalation {
  * the caller was unsure, or two answers conflict) but WOULD bring in a more urgent first-aid card.
  * It never changes facts by itself — it tells the dispatcher what to re-check right now.
  */
-export function detectEscalation(state: CaseState, library: ProtocolCard[]): Escalation | null {
-  const lang = callerLanguage(state);
+export function detectEscalation(state: CaseState, library: ProtocolCard[], displayLang?: 'hi' | 'gu' | 'en'): Escalation | null {
+  const lang = displayLang ?? callerLanguage(state);
   const current = state.activeProtocol
     ? library.find((c) => c.id === state.activeProtocol!.id) ?? null
     : matchProtocols(state.fields, library, state.rejectedProtocols)[0] ?? null;

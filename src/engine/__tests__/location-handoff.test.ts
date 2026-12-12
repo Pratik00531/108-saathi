@@ -18,7 +18,7 @@ describe('location model — no guessing', () => {
     const p = deriveLocations([caller('Main Maninagar mein hoon')]);
     expect(p.caller?.areas).toEqual(['Maninagar']);
     expect(p.incident).toBeNull();
-    expect(p.asks.join(' ')).toMatch(/patient ke saath/);
+    expect(p.asks.join(' ')).toMatch(/with the patient/i);
   });
 
   test('landmark without an area is ambiguous, never pinned', () => {

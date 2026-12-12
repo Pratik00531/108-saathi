@@ -240,10 +240,11 @@ function MiniMap({
       for (let ty = tyMin; ty <= tyMax; ty++) {
         const leftSvg = W / 2 + tx * tilePxInView - centerWorld.wx;
         const topSvg = H / 2 + ty * tilePxInView - centerWorld.wy;
+        const shard = ['a', 'b', 'c', 'd'][Math.abs(tx + ty) % 4];
         const key = `${tileZoom}/${tx}/${ty}`;
         out.push({
           key,
-          url: `https://tile.openstreetmap.org/${tileZoom}/${tx}/${ty}.png`,
+          url: `https://${shard}.basemaps.cartocdn.com/rastertiles/voyager/${tileZoom}/${tx}/${ty}.png`,
           leftPct: (leftSvg / W) * 100,
           topPct: (topSvg / H) * 100,
           wPct: (tilePxInView / W) * 100,
@@ -302,7 +303,7 @@ function MiniMap({
                 key={t.key}
                 src={t.url}
                 alt=""
-                referrerPolicy="no-referrer"
+                referrerPolicy="origin"
                 onLoad={() => setLoadedTiles((n) => n + 1)}
                 onError={() => setFailedTiles((prev) => (prev[t.key] ? prev : { ...prev, [t.key]: true }))}
                 style={{
@@ -356,7 +357,7 @@ function MiniMap({
         {pin && <Pin v={pin} label={`v${pin.version}`} proj={proj} />}
       </svg>
       <div className="loc-map-controls" onClick={(e) => e.stopPropagation()}>
-        <span className="loc-map-mode">{hasTiles ? 'All-India · OSM' : 'All-India · offline'}</span>
+        <span className="loc-map-mode">{hasTiles ? 'All-India · live' : 'All-India · offline'}</span>
         <button type="button" aria-label="Zoom in map" onClick={() => setZoomDelta((d) => Math.min(6, d + 1))}>
           +
         </button>

@@ -216,8 +216,8 @@ export function deriveLocations(lines: TranscriptLine[], opts: LocationOptions =
   const uncertainChange =
     newest && (newest.unclear || newest.precision === 'ambiguous') && newest !== incident && !sameLocation(newest, incident) ? newest : null;
   const asks: string[] = [];
-  if (!incident && caller) asks.push('Ask: "Kya aap patient ke saath hain?" If yes, say "caller scene pe hai".');
-  if (!incident && unassigned) asks.push('Ask: "Ye jagah aapki hai ya ghatna ki?"');
+  if (!incident && caller) asks.push('Ask: "Are you with the patient?" If yes, confirm "caller is at the scene".');
+  if (!incident && unassigned) asks.push('Ask: "Is this your location or the incident location?"');
   if (incident?.precision === 'ambiguous') asks.push(`Check incident location: ${incident.reasons.join('; ')}`);
   if (incident && incident.precision === 'area') asks.push('Ask for a landmark near the incident.');
   return { caller, incident, unassigned, history, asks, uncertainChange };

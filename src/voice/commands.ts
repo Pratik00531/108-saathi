@@ -105,7 +105,7 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
 
   // --- field commands ---
   const match = FIELD_WORDS.find(([, re]) => re.test(text));
-  if (!match) return { action: null, feedback: `Didn't catch a command in "${raw}". Try "khoon confirm" or "card padho".` };
+  if (!match) return { action: null, feedback: `Didn't catch a command in "${raw}". Try "confirm bleeding" or "read card".` };
   const field = match[0];
 
   if (WRONG.test(text)) return { action: { type: 'CLEAR_FIELD', field }, feedback: `${FIELD_LABELS[field]} cleared.` };
@@ -127,5 +127,5 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
       ? { action: { type: 'CONFIRM_FIELD', field }, feedback: `${FIELD_LABELS[field]} confirmed: ${valueText(field, current).toLowerCase()}.` }
       : { action: null, feedback: `${FIELD_LABELS[field]} is empty. Say the value instead.` };
   }
-  return { action: null, feedback: `Say the value, "confirm" or "galat" after ${FIELD_LABELS[field].toLowerCase()}.` };
+  return { action: null, feedback: `Say the value, "confirm" or "wrong" after ${FIELD_LABELS[field].toLowerCase()}.` };
 }

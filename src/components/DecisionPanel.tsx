@@ -108,7 +108,7 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
           <button className={worse ? 'primary' : ''} onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>
             Switch to {top.title.en.split(' –')[0]}
           </button>
-          <span className="fine">or say "card badlo"</span>
+          <span className="fine">or say "switch card"</span>
         </div>
       )}
       {active && !stillValid && !changed && (
@@ -160,9 +160,11 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
                 {state.activeProtocol!.ticked.length} of {active.steps[l].length} steps read out
               </p>
             </div>
-            <button className="quiet" onClick={() => setShowEn((v) => !v)}>
-              {showEn ? 'Caller language' : 'Show in English'}
-            </button>
+            {lang !== 'en' && (
+              <button className="quiet" onClick={() => setShowEn((v) => !v)}>
+                {showEn ? 'Selected language' : 'Show in English'}
+              </button>
+            )}
           </div>
           {nextStep >= 0 ? (
             <div className="read-now" aria-live="assertive">
@@ -172,7 +174,7 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
               <button className="primary" onClick={() => dispatch({ type: 'TICK_STEP', index: nextStep })}>
                 Done, next step
               </button>
-              <span className="fine"> or say "step ho gaya"</span>
+              <span className="fine"> or say "next step"</span>
             </div>
           ) : (
             active.recheck && (

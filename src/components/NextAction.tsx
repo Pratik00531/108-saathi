@@ -29,12 +29,12 @@ export interface NextActionProps {
 }
 
 const SAME_ASK: Record<Lang, string> = {
-  hi: 'Ambulance us jagah pehle se bheji ja chuki hai. Kitne log ghayal hain? Koi naya ghayal?',
+  hi: 'उस स्थान पर एम्बुलेंस पहले ही भेजी जा चुकी है। कितने लोग घायल हैं? क्या कोई नया व्यक्ति घायल है?',
   gu: 'ત્યાં એમ્બ્યુલન્સ પહેલેથી મોકલી છે. કેટલા લોકો ઘાયલ છે? કોઈ નવું ઘાયલ?',
   en: 'An ambulance is already on the way to that place. How many people are hurt? Anyone new?',
 };
 const RECALL_ASK: Record<Lang, (place: string) => string> = {
-  hi: (p) => `Kya ye ${p} hai?`,
+  hi: (p) => `क्या यह ${p} है?`,
   gu: (p) => `શું આ ${p} છે?`,
   en: (p) => `Is that ${p}?`,
 };
@@ -53,12 +53,12 @@ export function readBackSentence(state: CaseState, lang: Lang): string {
     const v = state.fields[k].value!;
     if (k === 'location') return v.split(' · ').join(', ');
     if (k === 'callback') return v.replace(/(\d{5})(\d{5})/, '$1 $2');
-    if (k === 'patients') return lang === 'gu' ? `${v} જણ` : lang === 'en' ? valueText(k, v) : `${v} ${v === '1' ? 'aadmi' : 'log'}`;
+    if (k === 'patients') return lang === 'gu' ? `${v} જણ` : lang === 'en' ? valueText(k, v) : `${v} ${v === '1' ? 'व्यक्ति' : 'लोग'}`;
     return valueText(k, v).toLowerCase();
   });
   if (!parts.length) return '';
   const joined = parts.join(', ');
-  return lang === 'gu' ? `હું ફરી કહું છું: ${joined}. બરાબર છે?` : lang === 'en' ? `Let me repeat: ${joined}. Is that right?` : `Main dohra rahi hoon: ${joined}. Sahi hai?`;
+  return lang === 'gu' ? `હું ફરી કહું છું: ${joined}. બરાબર છે?` : lang === 'en' ? `Let me repeat: ${joined}. Is that right?` : `मैं दोहरा रहा हूँ: ${joined}। क्या यह सही है?`;
 }
 
 export function dispatchChecks(state: CaseState, picture: LocationPicture) {

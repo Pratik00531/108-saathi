@@ -67,8 +67,8 @@ select, input { background: var(--tag); border: 1px solid var(--rule); border-ra
 .status.live { color: var(--signal); }
 .status.live .pulse { background: var(--signal); animation: pulse 1.4s ease-out infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 #c8231b88; } 100% { box-shadow: 0 0 0 10px #c8231b00; } }
-.controls { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
-.controls select[aria-label='Caller language'] { width: 160px; }
+.controls { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.controls select.lang-select { font-weight: 600; font-size: 13px; padding: 5px 10px; }
 .group { display: flex; gap: 6px; }
 .icon-btn { padding: 7px 9px; }
 

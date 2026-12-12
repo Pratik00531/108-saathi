@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { caseReducer, initialCase } from './engine/caseState';
-import { callerLanguage, computeAskNext, computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
+import { computeAskNext, computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
 import { StreamingIntelligenceSession } from './engine/streamingPipeline';
 import type { FieldKey, ProtocolCard, StreamingTelemetry, TranscriptLine } from './engine/types';
 import { FIELD_KEYS } from './engine/types';
@@ -30,7 +30,7 @@ import type { DemoLine } from './data/demoCalls';
 
 const LIBRARY = libraryJson as ProtocolCard[];
 const sttCache = new Map<string, Promise<EngineResult>>();
-const QUICK = ['khoon confirm', 'saans nahi', 'location confirm', 'pin confirm karke bhejo', 'correction approve', 'card padho', 'urgency critical'];
+const QUICK = ['confirm bleeding', 'not breathing', 'confirm location', 'dispatch ambulance', 'approve correction', 'read card', 'urgency critical'];
 
 const INITIAL_TELEMETRY: StreamingTelemetry = {
   provider: 'local',
@@ -49,6 +49,7 @@ export default function App() {
   const [handoff, rawSendHandoff] = useReducer(handoffReducer, undefined, initialHandoff);
   const [callerAtScene, setCallerAtScene] = useState(false);
   const [callKey, setCallKey] = useState(0);
+  const [uiLang, setUiLang] = useState<'en' | 'hi' | 'gu'>('en');
   const handoffRef = useRef(handoff);
   handoffRef.current = handoff;
 
@@ -227,9 +228,9 @@ export default function App() {
   }, [state.lines]);
 
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
-  const ask = useMemo(() => computeAskNext(state), [state]);
+  const ask = useMemo(() => computeAskNext(state, uiLang), [state, uiLang]);
   const suggestions = useMemo(() => matchProtocols(state.fields, LIBRARY, state.rejectedProtocols), [state.fields, state.rejectedProtocols]);
-  const lang = callerLanguage(state);
+  const lang = uiLang;
   const level = state.urgencyOverride ?? urgency.level;
 
   const lastCallerLang = useRef<TranscriptLine['lang'] | undefined>(undefined);
@@ -638,7 +639,7 @@ export default function App() {
 
   const dispatched = Boolean(latestVersion(handoff));
   // Patient care comes first as soon as a first-aid card fits or is being read.
-  const escalation = detectEscalation(state, LIBRARY);
+  const escalation = detectEscalation(state, LIBRARY, lang);
   const careFirst = Boolean(state.activeProtocol || escalation);
 
   // ---- same incident across calls + landmark memory ----
@@ -806,8 +807,19 @@ export default function App() {
               </label>
             </div>
           </details>
-          <span className="lang-auto" title={stt ? `Language is detected on every sentence by ${stt}` : 'Add the speech engine key to detect language automatically. The browser engine listens in Hindi and Hinglish.'}>
-            {stt ? 'हिंदी · ગુજરાતી · English (auto)' : 'Live mic: Hindi / Hinglish'}
+          <select
+            className="lang-select"
+            aria-label="Display language"
+            title="Choose the language for questions and first-aid instructions"
+            value={uiLang}
+            onChange={(e) => setUiLang(e.target.value as 'en' | 'hi' | 'gu')}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="gu">ગુજરાતી (Gujarati)</option>
+          </select>
+          <span className="lang-auto" title={stt ? `Language is detected on every sentence by ${stt}` : 'Add the speech engine key to detect language automatically. The browser engine listens in English and Hindi.'}>
+            {stt ? 'English · हिन्दी · ગુજરાતી (auto)' : 'Live mic: English / Hindi'}
           </span>
           {onCall ? (
             <button className="danger big" onClick={stopAll}>
