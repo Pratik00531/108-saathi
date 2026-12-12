@@ -6,6 +6,7 @@
  *   3. Confusable-term disambiguation so uncertain phonetic matches stay flagged instead of silently guessing.
  */
 import { AREA_GEO } from '../data/areaGeo';
+import { getCustomDictionary } from './districtDictionary';
 
 export interface VocabularyEntry {
   canonical: string;
@@ -133,7 +134,9 @@ export const MEDICAL_FALSE_FRIEND_GUARD = {
 
 /** Build a deduplicated list of high-value biasing keyterms for ASR providers (Sarvam, Deepgram, ElevenLabs). */
 export function getContextualBiasTerms(limit = 80): string[] {
+  const customTerms = getCustomDictionary().map((e) => e.canonical);
   const ordered = [
+    ...customTerms,
     ...EMERGENCY_EXPRESSIONS,
     ...HOSPITAL_VOCABULARY.map((h) => h.canonical),
     ...PLACE_VOCABULARY.map((p) => p.canonical),
@@ -264,6 +267,20 @@ export function matchContextualLocations(text: string): ContextualLocationMatch 
     if (lower.includes(h.canonicalLower) || h.aliases.some((a) => lower.includes(a))) {
       hospitals.add(h.canonical);
       if (matchConfidence === 'none') matchConfidence = 'alias';
+    }
+  }
+
+  // Match learned dispatcher District Dictionary entries (always kept as guess/unconfirmed in caseState)
+  for (const entry of getCustomDictionary()) {
+    if (entry.category === 'term') continue;
+    const cLower = entry.canonical.toLowerCase();
+    const hLower = entry.heard.toLowerCase();
+    const cMatch = /^[a-z0-9\s.\-]+$/.test(cLower) ? wordBoundaryRe(cLower).test(lower) : lower.includes(cLower);
+    const hMatch = /^[a-z0-9\s.\-]+$/.test(hLower) ? wordBoundaryRe(hLower).test(lower) : lower.includes(hLower);
+    if (cMatch || hMatch) {
+      if (entry.category === 'hospital') hospitals.add(entry.canonical);
+      else areas.add(entry.canonical);
+      if (matchConfidence === 'none') matchConfidence = cMatch ? 'exact' : 'alias';
     }
   }
 

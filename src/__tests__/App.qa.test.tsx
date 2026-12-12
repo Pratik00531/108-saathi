@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import { clearCustomDictionary, getCustomDictionary } from '../engine/districtDictionary';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,6 +47,7 @@ describe('108 Saathi – full UI and safety QA', () => {
   };
 
   beforeEach(async () => {
+    clearCustomDictionary();
     vi.useFakeTimers();
     Element.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ message: 'Running on built-in language rules. No AI key set.' }) }));
@@ -59,6 +61,7 @@ describe('108 Saathi – full UI and safety QA', () => {
   });
 
   afterEach(async () => {
+    clearCustomDictionary();
     await act(async () => root.unmount());
     container.remove();
     vi.useRealTimers();
@@ -190,5 +193,38 @@ describe('108 Saathi – full UI and safety QA', () => {
     await act(async () => button(container, 'urgency critical').click());
     expect(container.querySelector('.u-level')?.textContent).toBe('Critical');
     expect(container.textContent).toContain('You set this.');
+  });
+
+  it('edit-feedback loop: inline location edit offers district dictionary save and updates Zero-Edit KPI', async () => {
+    await act(async () => button(container, 'Play demo call').click());
+    await flush();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    const locRow = row(container, 'Location');
+    await act(async () => button(locRow, 'Edit Location').click());
+    const edit = locRow.querySelector('.inline-edit input') as HTMLInputElement;
+    await act(async () => {
+      setInput(edit, 'Nava Naroda');
+      submit(edit);
+    });
+
+    expect(row(container, 'Location').textContent).toContain('Confirmed by you');
+    expect(container.textContent).toContain('Zero-Edit: 0%');
+
+    const pill = container.querySelector('[data-testid="learn-pill-location"]') as HTMLElement;
+    expect(pill).not.toBeNull();
+    expect(pill.textContent).toContain('Nava Naroda');
+
+    await act(async () => button(pill, 'Save to dictionary').click());
+    expect(container.querySelector('[data-testid="learn-pill-location"]')).toBeNull();
+    expect(getCustomDictionary().some((e) => e.canonical === 'Nava Naroda')).toBe(true);
+    expect(container.textContent).toContain('District Dictionary (1)');
+
+    await act(async () => button(container, 'District Dictionary (1)').click());
+    const drawer = container.querySelector('.dict-drawer') as HTMLElement;
+    expect(drawer).not.toBeNull();
+    expect(drawer.textContent).toContain('Nava Naroda');
   });
 });

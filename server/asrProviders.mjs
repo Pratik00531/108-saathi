@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { getDynamicBiasTerms } from './districtDictionary.mjs';
 
 /**
  * Shared Gujarat & 108 EMS contextual biasing vocabulary for streaming ASR providers.
@@ -63,6 +64,10 @@ export const VOCABULARY_KEYTERMS = [
 
 const MIN_ELEVENLABS_COMMIT_BYTES = 9600; // 0.3s at 16kHz 16-bit mono PCM
 const MAX_RECONNECT_ATTEMPTS = 3;
+
+export function getActiveBiasTerms(limit = 45, dictPath = process.env.DISTRICT_DICT_PATH) {
+  return getDynamicBiasTerms(VOCABULARY_KEYTERMS, limit, dictPath);
+}
 
 /**
  * FIFO per-utterance ID tracker so overlapping utterances (u2 starting before u1's final returns)
@@ -189,7 +194,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
     form.append('file', new Blob([wav], { type: 'audio/wav' }), 'stream.wav');
     form.append('tag_audio_events', 'false');
     form.append('timestamps_granularity', 'word');
-    for (const k of VOCABULARY_KEYTERMS.slice(0, 40)) form.append('keyterms', k);
+    for (const k of getActiveBiasTerms(40)) form.append('keyterms', k);
     const sentTs = Date.now();
     try {
       const r = await fetch(batchUrl, { method: 'POST', headers: { 'xi-api-key': apiKey }, body: form });
@@ -573,7 +578,7 @@ function createDeepgramAdapter({ apiKey, channel, onEvent }) {
     endpointing: '300',
     punctuate: 'true',
   });
-  for (const kt of VOCABULARY_KEYTERMS.slice(0, 35)) params.append('keyterm', kt);
+  for (const kt of getActiveBiasTerms(35)) params.append('keyterm', kt);
   const url = `wss://api.deepgram.com/v1/listen?${params.toString()}`;
   let ws = null;
   let ready = false;

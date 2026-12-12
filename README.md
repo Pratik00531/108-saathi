@@ -55,6 +55,7 @@ Microphone / Call Audio (Caller & Dispatcher Channels)
    - *"Mere papa saans le rahe hain... nahi, mujhe pata nahi chal raha."* → resets breathing to **`UNKNOWN` (requires dispatcher verification)** and logs the retraction.
    - *"Hum Maninagar mein hain... sorry, actually Isanpur mein hain."* → updates proposed location to `Isanpur` while preserving `Maninagar -> Isanpur` in `corrections[]` (and never overwriting a dispatcher-confirmed value).
 4. **Contextual vocabulary (`src/engine/vocabulary.ts`):** Covers Gujarat cities/villages, Ahmedabad wards, major 108 hospitals, landmarks in EN/HI/GU, confusable place tie preservation, and medical false-friend guards (*gastric* vs *cardiac*, *coughing* vs *choking*).
+5. **Dispatcher Edit-Feedback Loop & Self-Learning District Dictionary (`src/engine/districtDictionary.ts`, `/api/dictionary`):** Inspired by Wispr Flow's Edit-Feedback / Self-Learning Personal Dictionary and Zero-Edit Rate tracking. Inline dispatcher edits (`SET_FIELD`) compute normalized divergence and offer an explicit *"Learn for district"* suggestion pill (never auto-saving phone numbers or clinical claims); approved entries persist to `localStorage` + `data/district-dictionary.json`, boost live ASR keyterm biasing (`getActiveBiasTerms()`), and normalize future calls while keeping proposed locations as `guess` until confirmed.
 
 ---
 

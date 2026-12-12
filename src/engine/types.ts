@@ -166,3 +166,36 @@ export const FIELD_KEYS: FieldKey[] = [
 ];
 
 export const UNCLEAR_CONFIDENCE = 0.6;
+
+export type DictionaryCategory = 'area' | 'landmark' | 'hospital' | 'term';
+
+export interface DictionaryEntry {
+  id: string;
+  heard: string;
+  canonical: string;
+  category: DictionaryCategory;
+  addedAt: number;
+  usageCount: number;
+  source: 'dispatcher_edit' | 'manual';
+}
+
+export interface EditFeedbackSuggestion {
+  id: string;
+  field: FieldKey;
+  heard: string;
+  canonical: string;
+  category: DictionaryCategory;
+  editDistance: number;
+  divergenceScore: number;
+  snippet: string;
+  createdAt: number;
+  status: 'pending' | 'approved' | 'dismissed';
+}
+
+export interface ZeroEditStats {
+  totalConfirmed: number;
+  zeroEditConfirmed: number;
+  editedConfirmed: number;
+  zeroEditRatePct: number | null;
+  meanDivergence: number | null;
+}

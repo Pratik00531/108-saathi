@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
+import { getActiveBiasTerms, selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
+import { addServerDictionaryEntry, loadServerDictionary, removeServerDictionaryEntry } from './server/districtDictionary.mjs';
 import { attachStreamGateway, isOriginAllowed, resolveAllowedOrigins } from './server/streamGateway.mjs';
 
 // Load .env for local `npm start` (Docker passes variables directly).
@@ -186,7 +187,7 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
     form.append('tag_audio_events', 'false');
     form.append('timestamps_granularity', 'word');
     if (language) form.append('language_code', language);
-    for (const k of KEYTERMS) form.append('keyterms', k);
+    for (const k of getActiveBiasTerms(45)) form.append('keyterms', k);
     const r = await fetch(STT_URL, { method: 'POST', headers: { 'xi-api-key': STT_KEY }, body: form });
     if (!r.ok) {
       const detail = await r.json().catch(() => ({}));
@@ -389,12 +390,50 @@ export function createAppServer(options = {}) {
         wsPath: '/ws/stream',
         llmExtractor: Boolean(LLM_KEY),
         vocabularyCount: VOCABULARY_KEYTERMS.length,
+        customDictionaryCount: loadServerDictionary().length,
         message: STT_KEY
           ? `Speech engine: ${streamingProvider} / ElevenLabs ${STT_MODEL}. Facts: streaming hybrid rules (${VOCABULARY_KEYTERMS.length} contextual terms).`
           : `Speech engine: browser + WebSocket stream (${streamingProvider}). Facts: streaming rules (${VOCABULARY_KEYTERMS.length} contextual terms). No external keys set.`,
       });
     }
     if (url.pathname === '/api/geocode' && req.method === 'GET') return geocodeIndia(req, res, url, rateLimitFn);
+    if (url.pathname === '/api/dictionary' && req.method === 'GET') {
+      const entries = loadServerDictionary();
+      return json(res, 200, { entries, biasTermsCount: getActiveBiasTerms(45).length });
+    }
+    if (url.pathname === '/api/dictionary' && req.method === 'POST') {
+      if (rateLimitFn(getClientIp(req), 'dictionary')) return json(res, 429, { error: 'Too many requests, wait a minute.' });
+      let raw;
+      try {
+        raw = await readBody(req, 16 * 1024);
+      } catch (e) {
+        if (e instanceof TooLargeError) return tooLarge(res, req, 'Payload too large.');
+        return json(res, 400, { error: 'Upload failed.' });
+      }
+      let body;
+      try {
+        body = JSON.parse(raw.toString('utf8'));
+      } catch {
+        return json(res, 400, { error: 'Invalid JSON.' });
+      }
+      const saved = addServerDictionaryEntry(body);
+      if (!saved.ok) return json(res, 400, { error: saved.error });
+      return json(res, 201, { entry: saved.entry, entries: saved.entries, biasTermsCount: getActiveBiasTerms(45).length });
+    }
+    if (url.pathname.startsWith('/api/dictionary/') && req.method === 'DELETE') {
+      if (!isOriginAllowed(req, allowedOrigins, requirePostOrigin)) {
+        return json(res, 403, { error: 'Cross-origin request blocked.' });
+      }
+      if (rateLimitFn(getClientIp(req), 'dictionary')) return json(res, 429, { error: 'Too many requests, wait a minute.' });
+      let id;
+      try {
+        id = decodeURIComponent(url.pathname.slice('/api/dictionary/'.length));
+      } catch {
+        return json(res, 400, { error: 'Invalid entry ID.' });
+      }
+      const removed = removeServerDictionaryEntry(id);
+      return json(res, 200, { ok: true, entries: removed.entries, biasTermsCount: getActiveBiasTerms(45).length });
+    }
     if (url.pathname === '/api/transcribe' && req.method === 'POST') return transcribe(req, res, url, rateLimitFn);
     if (url.pathname === '/api/extract' && req.method === 'POST') return extractDelta(req, res, rateLimitFn);
 

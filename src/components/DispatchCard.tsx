@@ -3,6 +3,7 @@ import type { CaseAction } from '../engine/caseState';
 import {
   FIELD_KEYS,
   type CaseFields,
+  type EditFeedbackSuggestion,
   type EvidenceSource,
   type FieldCorrection,
   type FieldKey,
@@ -46,6 +47,9 @@ interface Props {
   landmark?: FieldState;
   corrections?: FieldCorrection[];
   missingFields?: FieldKey[];
+  pendingSuggestions?: EditFeedbackSuggestion[];
+  onApproveSuggestion?: (s: EditFeedbackSuggestion) => void;
+  onDismissSuggestion?: (id: string) => void;
 }
 
 export function DispatchCard({
@@ -58,6 +62,9 @@ export function DispatchCard({
   landmark,
   corrections = [],
   missingFields = [],
+  pendingSuggestions = [],
+  onApproveSuggestion,
+  onDismissSuggestion,
 }: Props) {
   const [editing, setEditing] = useState<FieldKey | null>(null);
   const [draft, setDraft] = useState('');
@@ -95,6 +102,7 @@ export function DispatchCard({
             const parts = k === 'location' && f.value ? f.value.split(' · ') : null;
             const fieldCorrs = corrections.filter((c) => c.field === k);
             const latestCorr = fieldCorrs[fieldCorrs.length - 1];
+            const pendingSug = pendingSuggestions.find((s) => s.field === k && s.status === 'pending');
             const timeTag = fmtSec(last?.t);
             const srcTag = m === 'confirmed' ? SOURCE_TEXT.dispatcher_confirmed : last?.source ? SOURCE_TEXT[last.source] : null;
             return (
@@ -160,6 +168,31 @@ export function DispatchCard({
                   )}
                   {f.confirmedByDispatcher && f.candidates.length > 0 && (
                     <div className="corr-pill">Caller also mentioned: {f.candidates.join(', ')} (confirmed kept)</div>
+                  )}
+                  {pendingSug && onApproveSuggestion && (
+                    <div className="learn-pill" data-testid={`learn-pill-${k}`}>
+                      <span>
+                        Learn for district: <b>{pendingSug.heard}</b> → <b>{pendingSug.canonical}</b>
+                      </span>
+                      <div className="learn-actions">
+                        <button
+                          type="button"
+                          className="btn-learn-save"
+                          onClick={() => onApproveSuggestion(pendingSug)}
+                        >
+                          Save to dictionary
+                        </button>
+                        {onDismissSuggestion && (
+                          <button
+                            type="button"
+                            className="btn-learn-ignore"
+                            onClick={() => onDismissSuggestion(pendingSug.id)}
+                          >
+                            Ignore
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
                 <div className="row-side">

@@ -1,9 +1,11 @@
 import { extractLine, extractStableSegment } from './extractor';
+import { computeZeroEditStats, extractCorrectionCandidate } from './districtDictionary';
 import { validateExtractionPatch, type ExtractionPatchItem } from './validator';
 import {
   FIELD_KEYS,
   type CaseFields,
   type ContradictionRecord,
+  type EditFeedbackSuggestion,
   type Evidence,
   type EvidenceSource,
   type FieldCorrection,
@@ -15,6 +17,7 @@ import {
   type SymptomRecord,
   type TranscriptLine,
   type Urgency,
+  type ZeroEditStats,
 } from './types';
 
 export interface AuditEntry {
@@ -42,6 +45,11 @@ export interface CaseState {
   urgencyOverride: Urgency | null;
   activeProtocol: ProtocolActivation | null;
   rejectedProtocols: string[];
+  pendingSuggestions: EditFeedbackSuggestion[];
+  zeroEdit: ZeroEditStats;
+  zeroEditConfirmed: number;
+  editedConfirmed: number;
+  divergenceScores: number[];
   audit: AuditEntry[];
 }
 
@@ -61,6 +69,8 @@ export type CaseAction =
   | { type: 'CONFIRM_FIELD'; field: FieldKey; value?: string }
   | { type: 'SET_FIELD'; field: FieldKey; value: string }
   | { type: 'CLEAR_FIELD'; field: FieldKey }
+  | { type: 'APPROVE_SUGGESTION'; id: string }
+  | { type: 'DISMISS_SUGGESTION'; id: string }
   | { type: 'OVERRIDE_URGENCY'; level: Urgency | null }
   | { type: 'CONFIRM_PROTOCOL'; id: string }
   | { type: 'REJECT_PROTOCOL'; id: string }
@@ -111,6 +121,11 @@ export function initialCase(now = Date.now()): CaseState {
     urgencyOverride: null,
     activeProtocol: null,
     rejectedProtocols: [],
+    pendingSuggestions: [],
+    zeroEdit: computeZeroEditStats(0, 0, []),
+    zeroEditConfirmed: 0,
+    editedConfirmed: 0,
+    divergenceScores: [],
     audit: [],
   };
 }
@@ -530,6 +545,8 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
       const f = state.fields[action.field];
       const value = action.value ?? f.value;
       if (value === null) return state;
+      const wasAlreadyConfirmed = f.confirmedByDispatcher && f.value === value;
+      const nextZeroEditConfirmed = wasAlreadyConfirmed ? state.zeroEditConfirmed : state.zeroEditConfirmed + 1;
       const nextFields: CaseFields = {
         ...state.fields,
         [action.field]: {
@@ -546,6 +563,8 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
       return {
         ...state,
         fields: nextFields,
+        zeroEditConfirmed: nextZeroEditConfirmed,
+        zeroEdit: computeZeroEditStats(nextZeroEditConfirmed, state.editedConfirmed, state.divergenceScores),
         missingFields: computeMissing(nextFields),
         contradictions: computeContradictions(nextFields),
         audit: log(state, 'dispatcher', `confirmed ${action.field} = ${value}`),
@@ -553,6 +572,20 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
     }
     case 'SET_FIELD': {
       const f = state.fields[action.field];
+      const lastSnippet =
+        f.evidence[f.evidence.length - 1]?.snippet ??
+        [...state.lines].reverse().find((l) => l.speaker === 'caller')?.text ??
+        null;
+      const candidate =
+        f.value !== action.value ? extractCorrectionCandidate(action.field, f.value, lastSnippet, action.value) : null;
+      const alreadySuggested = candidate
+        ? state.pendingSuggestions.some((s) => s.id === candidate.id && s.status !== 'dismissed')
+        : false;
+      const nextPending =
+        candidate && !alreadySuggested ? [...state.pendingSuggestions, candidate] : state.pendingSuggestions;
+      const nextEditedConfirmed = f.value !== action.value ? state.editedConfirmed + 1 : state.editedConfirmed;
+      const nextDivScores = candidate ? [...state.divergenceScores, candidate.divergenceScore] : state.divergenceScores;
+
       const nextFields: CaseFields = {
         ...state.fields,
         [action.field]: {
@@ -586,11 +619,35 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
         ...state,
         fields: nextFields,
         corrections: nextCorrections,
+        pendingSuggestions: nextPending,
+        editedConfirmed: nextEditedConfirmed,
+        divergenceScores: nextDivScores,
+        zeroEdit: computeZeroEditStats(state.zeroEditConfirmed, nextEditedConfirmed, nextDivScores),
         missingFields: computeMissing(nextFields),
         contradictions: computeContradictions(nextFields),
-        audit: log(state, 'dispatcher', `set ${action.field} = ${action.value}`),
+        audit: log(
+          state,
+          'dispatcher',
+          candidate
+            ? `set ${action.field} = ${action.value} (edit distance ${candidate.editDistance}, divergence ${(candidate.divergenceScore * 100).toFixed(0)}%)`
+            : `set ${action.field} = ${action.value}`,
+        ),
       };
     }
+    case 'APPROVE_SUGGESTION': {
+      const target = state.pendingSuggestions.find((s) => s.id === action.id);
+      if (!target) return state;
+      return {
+        ...state,
+        pendingSuggestions: state.pendingSuggestions.map((s) => (s.id === action.id ? { ...s, status: 'approved' } : s)),
+        audit: log(state, 'dispatcher', `learned district alias: "${target.heard}" -> "${target.canonical}" (${target.category})`),
+      };
+    }
+    case 'DISMISS_SUGGESTION':
+      return {
+        ...state,
+        pendingSuggestions: state.pendingSuggestions.map((s) => (s.id === action.id ? { ...s, status: 'dismissed' } : s)),
+      };
     case 'CLEAR_FIELD': {
       const nextFields: CaseFields = {
         ...state.fields,

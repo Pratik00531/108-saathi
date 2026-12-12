@@ -13,6 +13,7 @@ import {
   HEAVY_BLEED_ACROSS_RE,
 } from './lexicon';
 import { collapseParentCities, levenshtein, matchContextualLocations } from './vocabulary';
+import { applyDictionaryReplacements } from './districtDictionary';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type Lang, type Speaker, type TranscriptLine } from './types';
 
 export { levenshtein };
@@ -322,7 +323,9 @@ export function extractLine(line: TranscriptLine): Extraction[] {
 
 function extractLineInner(line: TranscriptLine): Extraction[] {
   if (line.speaker !== 'caller' || isUnclear(line)) return [];
-  const text = dropNonCurrentClauses(normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS)));
+  const rawNormalised = normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS));
+  const { text: dictNormalised } = applyDictionaryReplacements(rawNormalised);
+  const text = dropNonCurrentClauses(dictNormalised);
   if (!text.trim()) return [];
   const patientDetail = extractPatientMeta(text);
 

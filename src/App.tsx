@@ -2,12 +2,28 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { caseReducer, initialCase } from './engine/caseState';
 import { computeAskNext, computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
 import { StreamingIntelligenceSession } from './engine/streamingPipeline';
-import type { FieldKey, ProtocolCard, StreamingTelemetry, TranscriptLine } from './engine/types';
+import {
+  addCustomDictionaryEntry,
+  getCustomDictionary,
+  isSafeDictionaryEntry,
+  removeCustomDictionaryEntry,
+  setCustomDictionary,
+} from './engine/districtDictionary';
+import type {
+  DictionaryCategory,
+  DictionaryEntry,
+  EditFeedbackSuggestion,
+  FieldKey,
+  ProtocolCard,
+  StreamingTelemetry,
+  TranscriptLine,
+} from './engine/types';
 import { FIELD_KEYS } from './engine/types';
 import { DEMO_CALLS } from './data/demoCalls';
 import libraryJson from './data/protocol-library.json';
 import { Transcript, type LiveSpeech } from './components/Transcript';
 import { DispatchCard } from './components/DispatchCard';
+import { DictionaryDrawer } from './components/DictionaryDrawer';
 import { Icon } from './components/Icon';
 import { ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
@@ -179,6 +195,8 @@ export default function App() {
   const audio = useRef<CallAudio | null>(null);
   const runId = useRef(0);
   const [manifest, setManifest] = useState<AudioManifest | null>(null);
+  const [customDict, setCustomDict] = useState<DictionaryEntry[]>(() => getCustomDictionary());
+  const [dictOpen, setDictOpen] = useState(false);
 
   const sessionRef = useRef<StreamingIntelligenceSession | null>(null);
   if (!sessionRef.current) {
@@ -223,6 +241,23 @@ export default function App() {
         sessionRef.current?.setLlmDeltaEnabled(llmOn);
       })
       .catch(() => setLlmMsg('Running on built-in language rules. No AI key set.'));
+
+    fetch('/api/dictionary')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.entries) && d.entries.length > 0) {
+          const local = getCustomDictionary();
+          const byKey = new Map(local.map((e) => [`${e.heard.toLowerCase()}|${e.canonical.toLowerCase()}`, e]));
+          for (const srv of d.entries as DictionaryEntry[]) {
+            const key = `${srv.heard.toLowerCase()}|${srv.canonical.toLowerCase()}`;
+            if (!byKey.has(key)) byKey.set(key, srv);
+          }
+          const merged = Array.from(byKey.values());
+          setCustomDictionary(merged);
+          setCustomDict(merged);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Stamp card render timestamp on committed transcript lines for 10-stage latency tracing
@@ -758,6 +793,77 @@ export default function App() {
     }
     return false;
   };
+  const handleApproveSuggestion = (s: EditFeedbackSuggestion) => {
+    const saved = addCustomDictionaryEntry({
+      heard: s.heard,
+      canonical: s.canonical,
+      category: s.category,
+      source: 'dispatcher_edit',
+    });
+    if (!saved) {
+      dispatch({ type: 'DISMISS_SUGGESTION', id: s.id });
+      setFeedback('Skipped: not eligible for the district dictionary.');
+      return;
+    }
+    setCustomDict(getCustomDictionary());
+    dispatch({ type: 'APPROVE_SUGGESTION', id: s.id });
+    setFeedback(`Saved "${s.heard} → ${s.canonical}" to district dictionary.`);
+    fetch('/api/dictionary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: saved.id,
+        heard: saved.heard,
+        canonical: saved.canonical,
+        category: saved.category,
+        source: saved.source,
+      }),
+    }).catch(() => {});
+  };
+
+  const handleDismissSuggestion = (id: string) => {
+    dispatch({ type: 'DISMISS_SUGGESTION', id });
+  };
+
+  const handleManualAddDictionary = (input: {
+    heard: string;
+    canonical: string;
+    category: DictionaryCategory;
+  }): string | null => {
+    if (!isSafeDictionaryEntry(input.heard, input.canonical)) {
+      return 'Enter a valid local place/term pair (at least 3 chars, different spelling, not a phone number or clinical claim).';
+    }
+    const saved = addCustomDictionaryEntry({
+      heard: input.heard,
+      canonical: input.canonical,
+      category: input.category,
+      source: 'manual',
+    });
+    if (!saved) {
+      return 'Could not add dictionary entry (duplicate or unsafe term).';
+    }
+    setCustomDict(getCustomDictionary());
+    setFeedback(`Added "${saved.heard} → ${saved.canonical}" to district dictionary.`);
+    fetch('/api/dictionary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: saved.id,
+        heard: saved.heard,
+        canonical: saved.canonical,
+        category: saved.category,
+        source: saved.source,
+      }),
+    }).catch(() => {});
+    return null;
+  };
+
+  const handleRemoveDictionary = (id: string) => {
+    removeCustomDictionaryEntry(id);
+    setCustomDict(getCustomDictionary());
+    fetch(`/api/dictionary/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+  };
+
   const activeCard = state.activeProtocol ? LIBRARY.find((c) => c.id === state.activeProtocol!.id) ?? null : null;
   const protocolPanel = (
     <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} escalation={escalation} />
@@ -792,6 +898,22 @@ export default function App() {
 
         <div className="controls">
           {linkedTo && <span className="linked-pill">Linked to #{linkedTo}</span>}
+          {state.zeroEdit.totalConfirmed > 0 && (
+            <span
+              className="zero-edit-pill"
+              title={`${state.zeroEdit.zeroEditConfirmed} confirmed without edits / ${state.zeroEdit.totalConfirmed} total confirmed (mean divergence ${state.zeroEdit.meanDivergence !== null ? state.zeroEdit.meanDivergence.toFixed(2) : '0.00'})`}
+            >
+              Zero-Edit: {state.zeroEdit.zeroEditRatePct ?? 0}%
+            </span>
+          )}
+          <button
+            type="button"
+            className="dict-btn"
+            onClick={() => setDictOpen(true)}
+            title="Manage district dictionary and view session Zero-Edit Rate"
+          >
+            District Dictionary ({customDict.length})
+          </button>
           <span
             className={`stream-pill ${telemetry.connectionState}`}
             title={`Speech stream: ${telemetry.connectionState}, ${telemetry.chunkMs} ms audio chunks${lastCardMs !== null ? `, last fact on the tag ${lastCardMs} ms after speech ended` : ''}${llmExtractor ? ', hybrid LLM on' : ''}`}
@@ -945,6 +1067,9 @@ export default function App() {
           landmark={state.landmark}
           corrections={state.corrections}
           missingFields={state.missingFields}
+          pendingSuggestions={state.pendingSuggestions}
+          onApproveSuggestion={handleApproveSuggestion}
+          onDismissSuggestion={handleDismissSuggestion}
         />
         </div>
         <aside className="guide">
@@ -1003,6 +1128,14 @@ export default function App() {
           </ol>
         </details>
       </footer>
+      <DictionaryDrawer
+        open={dictOpen}
+        onClose={() => setDictOpen(false)}
+        entries={customDict}
+        zeroEdit={state.zeroEdit}
+        onAdd={handleManualAddDictionary}
+        onRemove={handleRemoveDictionary}
+      />
     </div>
   );
 }
