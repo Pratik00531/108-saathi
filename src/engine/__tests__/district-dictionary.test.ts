@@ -13,6 +13,7 @@ import {
   applyDictionaryReplacements,
   clearCustomDictionary,
   computeDivergence,
+  extractCorrectionCandidate,
   getCustomDictionary,
   isSafeDictionaryEntry,
 } from '../districtDictionary';
@@ -67,6 +68,38 @@ describe('Dispatcher Edit-Feedback Loop & Self-Learning District Dictionary', ()
     expect(isSafeDictionaryEntry('hello', 'choking')).toBe(false);
     expect(isSafeDictionaryEntry('shop', 'saans')).toBe(false);
     expect(isSafeDictionaryEntry('road', 'cpr')).toBe(false);
+    // Distinct known places or compound formatted addresses must never alias to each other
+    expect(isSafeDictionaryEntry('Maninagar', 'Isanpur')).toBe(false);
+    expect(isSafeDictionaryEntry('Maninagar', 'Isanpur · BRTS stand')).toBe(false);
+    expect(isSafeDictionaryEntry('Isanpur', 'Vatva')).toBe(false);
+  });
+
+  it('ignores distinct places, high-divergence place swaps, and handoff_sync Zero-Edit skew', () => {
+    expect(
+      extractCorrectionCandidate(
+        'location',
+        'Maninagar',
+        'Main Maninagar mein hoon, accident Isanpur mein hai',
+        'Isanpur · BRTS stand',
+      ),
+    ).toBeNull();
+    expect(extractCorrectionCandidate('location', 'Maninagar', null, 'Vatva')).toBeNull();
+    expect(extractCorrectionCandidate('location', 'Satellite', null, 'UnknownTownXYZ')).toBeNull();
+    // Locality refinement containing the original area name still proposes a helpful suggestion
+    expect(extractCorrectionCandidate('location', 'Naroda', null, 'Nava Naroda')?.canonical).toBe('Nava Naroda');
+
+    // Programmatic handoff sync (dispatch / approve) must count as zero-edit confirmation, never a manual edit
+    let state = initialCase(3000);
+    state = caseReducer(state, {
+      type: 'SET_FIELD',
+      field: 'location',
+      value: 'Isanpur · BRTS stand',
+      origin: 'handoff_sync',
+    });
+    expect(state.pendingSuggestions).toHaveLength(0);
+    expect(state.zeroEdit.editedConfirmed).toBe(0);
+    expect(state.zeroEdit.zeroEditConfirmed).toBe(1);
+    expect(state.zeroEdit.zeroEditRatePct).toBe(100);
   });
 
   it('handles $ characters literally in canonical dictionary replacements without regex substitution injection', () => {

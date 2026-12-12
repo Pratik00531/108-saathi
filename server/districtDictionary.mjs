@@ -12,6 +12,7 @@ export function isSafeServerTerm(heard, canonical) {
   const h = heard.trim();
   const c = canonical.trim();
   if (h.length < 3 || h.length > 80 || c.length < 3 || c.length > 80) return false;
+  if (h.includes('·') || c.includes('·')) return false;
   if (h.toLowerCase() === c.toLowerCase()) return false;
   if (/^\d{6,}$/.test(h.replace(/[\s-]/g, '')) || /^\d{6,}$/.test(c.replace(/[\s-]/g, ''))) return false;
   if (FORBIDDEN_MEDICAL_CLAIM.test(h) || FORBIDDEN_MEDICAL_CLAIM.test(c)) return false;

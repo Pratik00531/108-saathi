@@ -111,11 +111,11 @@ export default function App() {
     rawSendHandoff(a);
     const fmt = (areas: string[], landmark: string | null) => [areas.join(' / '), landmark].filter(Boolean).join(' · ');
     if (a.type === 'DISPATCH' && !latestVersion(before)) {
-      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.pin.areas, a.pin.landmark) });
+      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.pin.areas, a.pin.landmark), origin: 'handoff_sync' });
       rememberPlace(a.pin.areas, a.pin.landmark);
     }
     if (a.type === 'APPROVE' && before.proposal) {
-      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.areas ?? before.proposal.areas, before.proposal.landmark) });
+      dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.areas ?? before.proposal.areas, before.proposal.landmark), origin: 'handoff_sync' });
       rememberPlace(a.areas ?? before.proposal.areas, before.proposal.landmark);
     }
   };

@@ -98,6 +98,10 @@ describe('108 Saathi – map & crew handoff (simulated)', () => {
     const full = container.querySelector('.handoff')!.textContent!;
     expect(full).toContain('Caller is at');
     expect(full).toContain('Maninagar');
+    // Dispatching and approving location updates must not poison District Dictionary or drop Zero-Edit to 0%
+    expect(container.querySelector('[data-testid="learn-pill-location"]')).toBeNull();
+    expect(container.textContent).toContain('Zero-Edit: 100%');
+    expect(container.textContent).not.toContain('Zero-Edit: 0%');
   });
 });
 

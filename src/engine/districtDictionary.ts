@@ -1,7 +1,9 @@
+import { AREA_GEO } from '../data/areaGeo';
 import type { DictionaryCategory, DictionaryEntry, EditFeedbackSuggestion, FieldKey, ZeroEditStats } from './types';
 
 const STORAGE_KEY = 'saathi.districtDictionary.v1';
 const MAX_ENTRIES = 200;
+const KNOWN_PLACE_KEYS = new Map(Object.keys(AREA_GEO).map((k) => [k.toLowerCase(), k]));
 
 const FORBIDDEN_MEDICAL_CLAIM =
   /\b(diagnos|prescrib|aspirin|dosage|mg\b|tablet|antibiotic|dispatch\s+ambulance|inject|insulin|morphine|not\s+breathing|no\s+bleeding|cardiac(\s+arrest)?|heart\s+attack|bleeding|khoon|unconscious|behosh|choking|saans|cpr|stroke|seizure|poison|drown|burn|labour|delivery|critical|dead)\b|લોહી|બેભાન|શ્વાસ/i;
@@ -44,11 +46,28 @@ export function levenshtein(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
+export function isDistinctKnownPlacePair(heard: string, canonical: string): boolean {
+  const hKey = KNOWN_PLACE_KEYS.get(heard.split(' · ')[0].trim().toLowerCase());
+  const cKey = KNOWN_PLACE_KEYS.get(canonical.split(' · ')[0].trim().toLowerCase());
+  return Boolean(hKey && cKey && hKey !== cKey);
+}
+
+export function isLikelySpellingCorrection(heard: string, canonical: string, divergenceScore: number): boolean {
+  if (divergenceScore <= 0.55) return true;
+  const h = heard.trim();
+  const c = canonical.trim();
+  const [shorter, longer] = h.length <= c.length ? [h, c] : [c, h];
+  if (shorter.length < 3) return false;
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(shorter)}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(longer);
+}
+
 export function isSafeDictionaryEntry(heard: string, canonical: string): boolean {
   const h = heard.trim();
   const c = canonical.trim();
   if (h.length < 3 || h.length > 80 || c.length < 3 || c.length > 80) return false;
+  if (h.includes('·') || c.includes('·')) return false;
   if (h.toLowerCase() === c.toLowerCase()) return false;
+  if (isDistinctKnownPlacePair(h, c)) return false;
   if (/^\d{6,}$/.test(h.replace(/[\s-]/g, '')) || /^\d{6,}$/.test(c.replace(/[\s-]/g, ''))) return false;
   if (FORBIDDEN_MEDICAL_CLAIM.test(h) || FORBIDDEN_MEDICAL_CLAIM.test(c)) return false;
   return true;
@@ -125,6 +144,7 @@ export function extractCorrectionCandidate(
   if (!isSafeDictionaryEntry(heard, canonical)) return null;
 
   const { editDistance, divergenceScore } = computeDivergence(heard, canonical);
+  if (!isLikelySpellingCorrection(heard, canonical, divergenceScore)) return null;
   return {
     id: `sug-${field}-${heard.toLowerCase()}-${canonical.toLowerCase()}`.replace(/[^a-z0-9\u0900-\u097F\u0A80-\u0AFF-]+/gi, '_'),
     field,

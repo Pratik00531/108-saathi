@@ -67,7 +67,7 @@ export type CaseAction =
     }
   | { type: 'APPLY_LLM_PATCH'; items: Partial<ExtractionPatchItem>[] }
   | { type: 'CONFIRM_FIELD'; field: FieldKey; value?: string }
-  | { type: 'SET_FIELD'; field: FieldKey; value: string }
+  | { type: 'SET_FIELD'; field: FieldKey; value: string; origin?: 'manual_edit' | 'handoff_sync' }
   | { type: 'CLEAR_FIELD'; field: FieldKey }
   | { type: 'APPROVE_SUGGESTION'; id: string }
   | { type: 'DISMISS_SUGGESTION'; id: string }
@@ -572,18 +572,25 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
     }
     case 'SET_FIELD': {
       const f = state.fields[action.field];
+      const isHandoffSync = action.origin === 'handoff_sync';
       const lastSnippet =
         f.evidence[f.evidence.length - 1]?.snippet ??
         [...state.lines].reverse().find((l) => l.speaker === 'caller')?.text ??
         null;
       const candidate =
-        f.value !== action.value ? extractCorrectionCandidate(action.field, f.value, lastSnippet, action.value) : null;
+        !isHandoffSync && f.value !== action.value
+          ? extractCorrectionCandidate(action.field, f.value, lastSnippet, action.value)
+          : null;
       const alreadySuggested = candidate
         ? state.pendingSuggestions.some((s) => s.id === candidate.id && s.status !== 'dismissed')
         : false;
       const nextPending =
         candidate && !alreadySuggested ? [...state.pendingSuggestions, candidate] : state.pendingSuggestions;
-      const nextEditedConfirmed = f.value !== action.value ? state.editedConfirmed + 1 : state.editedConfirmed;
+      const wasAlreadyConfirmed = f.confirmedByDispatcher && f.value === action.value;
+      const nextZeroEditConfirmed =
+        isHandoffSync && !wasAlreadyConfirmed ? state.zeroEditConfirmed + 1 : state.zeroEditConfirmed;
+      const nextEditedConfirmed =
+        !isHandoffSync && f.value !== action.value ? state.editedConfirmed + 1 : state.editedConfirmed;
       const nextDivScores = candidate ? [...state.divergenceScores, candidate.divergenceScore] : state.divergenceScores;
 
       const nextFields: CaseFields = {
@@ -620,9 +627,10 @@ export function caseReducer(state: CaseState, action: CaseAction): CaseState {
         fields: nextFields,
         corrections: nextCorrections,
         pendingSuggestions: nextPending,
+        zeroEditConfirmed: nextZeroEditConfirmed,
         editedConfirmed: nextEditedConfirmed,
         divergenceScores: nextDivScores,
-        zeroEdit: computeZeroEditStats(state.zeroEditConfirmed, nextEditedConfirmed, nextDivScores),
+        zeroEdit: computeZeroEditStats(nextZeroEditConfirmed, nextEditedConfirmed, nextDivScores),
         missingFields: computeMissing(nextFields),
         contradictions: computeContradictions(nextFields),
         audit: log(
