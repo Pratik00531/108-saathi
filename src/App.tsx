@@ -22,7 +22,7 @@ import { matchIncident, type IncidentRecord } from './engine/cluster';
 import { recallLandmark, rememberLandmark, type LandmarkMemory } from './engine/memory';
 import { clearBoard, linkCall, loadIncidents, loadLandmarks, onBoardChange, saveIncident, saveLandmarks } from './engine/board';
 import { geoFor } from './data/areaGeo';
-import { speechSupported, startRecogniser, type Recogniser } from './voice/speech';
+import { looksLikeHindi, speechLangFor, speechSupported, startRecogniser, type Recogniser, type SpeechLang } from './voice/speech';
 import { CallAudio, loadManifest, speakWithBrowser, wait, type AudioManifest } from './voice/callAudio';
 import { StreamCallClient } from './voice/streamClient';
 import { startUtteranceRecorder, toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
@@ -50,6 +50,12 @@ export default function App() {
   const [callerAtScene, setCallerAtScene] = useState(false);
   const [callKey, setCallKey] = useState(0);
   const [uiLang, setUiLang] = useState<'en' | 'hi' | 'gu'>('en');
+  const uiLangRef = useRef(uiLang);
+  uiLangRef.current = uiLang;
+  const browserMicActiveRef = useRef(false);
+  const manualSpeechLangRef = useRef(false);
+  const [browserSpeechLang, setBrowserSpeechLang] = useState<SpeechLang>('en-IN');
+  const browserUttSeqRef = useRef(0);
   const handoffRef = useRef(handoff);
   handoffRef.current = handoff;
 
@@ -239,6 +245,7 @@ export default function App() {
     runId.current++;
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    browserMicActiveRef.current = false;
     rec.current?.stop();
     rec.current = null;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
@@ -251,6 +258,9 @@ export default function App() {
   const newCall = () => {
     stopAll();
     lastCallerLang.current = undefined;
+    manualSpeechLangRef.current = false;
+    browserUttSeqRef.current = 0;
+    setBrowserSpeechLang(speechLangFor(uiLangRef.current));
     sessionRef.current?.reset(streamProvider);
     dispatch({ type: 'RESET' });
     rawSendHandoff({ type: 'RESET' });
@@ -394,20 +404,40 @@ export default function App() {
     }
   };
 
-  const startBrowserMic = (run: number) => {
-    let uttSeq = 0;
+  const startBrowserMic = (run: number, forcedLang?: SpeechLang) => {
+    const targetLang = forcedLang ?? speechLangFor(uiLangRef.current);
+    browserMicActiveRef.current = true;
+    setBrowserSpeechLang(targetLang);
     let uttStartMs = Date.now();
     sessionRef.current?.setConnectionState('fallback', 'Browser speech', 100);
-    const r = startRecogniser('hi-IN', true, {
+    let thisRec: Recogniser | null = null;
+
+    const restartInLang = (nextLang: SpeechLang, note: string) => {
+      const prev = rec.current;
+      let timerId: number | null = null;
+      rec.current = {
+        stop: () => {
+          if (timerId !== null) clearTimeout(timerId);
+        },
+      };
+      prev?.stop();
+      setFeedback(note);
+      timerId = window.setTimeout(() => {
+        if (runId.current === run) startBrowserMic(run, nextLang);
+      }, 80);
+    };
+
+    thisRec = startRecogniser(targetLang, true, {
       onFinal: (text, confidence) => {
         if (runId.current !== run) return;
         setLive(null);
         const now = Date.now();
+        const seq = browserUttSeqRef.current++;
         if (text) {
           const detectedLang = toLang('', text);
           if (confidence >= 0.6) lastCallerLang.current = detectedLang;
           void sessionRef.current?.handleFinal({
-            utteranceId: `browser-${run}-${uttSeq++}`,
+            utteranceId: `browser-${run}-${seq}`,
             line: {
               t: (now - callStart.current) / 1000,
               speaker: 'caller',
@@ -420,6 +450,9 @@ export default function App() {
             speechStartedAtMs: uttStartMs,
             speechEndedAtMs: now,
           });
+          if (targetLang === 'en-IN' && !manualSpeechLangRef.current && looksLikeHindi(text)) {
+            restartInLang('hi-IN', 'Hindi speech detected — switched mic transcription to Hindi.');
+          }
         }
         uttStartMs = now;
       },
@@ -427,7 +460,7 @@ export default function App() {
         if (runId.current !== run) return;
         setLive({ speaker: 'caller', text, phase: 'speaking' });
         sessionRef.current?.handleInterim({
-          utteranceId: `browser-${run}-${uttSeq}`,
+          utteranceId: `browser-${run}-${browserUttSeqRef.current}`,
           speaker: 'caller',
           text,
           lang: toLang('', text),
@@ -436,11 +469,18 @@ export default function App() {
         });
       },
       onError: (m) => setFeedback(m),
-      onEnd: () => setRunning('none'),
+      onEnd: () => {
+        if (rec.current === thisRec) {
+          browserMicActiveRef.current = false;
+          setRunning('none');
+        }
+      },
     });
-    if (r) {
-      rec.current = r;
+    if (thisRec) {
+      rec.current = thisRec;
       setRunning('mic');
+    } else {
+      browserMicActiveRef.current = false;
     }
   };
 
@@ -609,7 +649,7 @@ export default function App() {
       window.setTimeout(finish, 8000);
       return;
     }
-    const r = startRecogniser('hi-IN', false, {
+    const r = startRecogniser(speechLangFor(uiLangRef.current), false, {
       onFinal: (text) => {
         setCmd(text);
         runCommand(text);
@@ -810,16 +850,50 @@ export default function App() {
           <select
             className="lang-select"
             aria-label="Display language"
-            title="Choose the language for questions and first-aid instructions"
+            title="Choose the language for questions, first-aid instructions, and browser mic"
             value={uiLang}
-            onChange={(e) => setUiLang(e.target.value as 'en' | 'hi' | 'gu')}
+            onChange={(e) => {
+              const nextLang = e.target.value as 'en' | 'hi' | 'gu';
+              setUiLang(nextLang);
+              const nextLocale = speechLangFor(nextLang);
+              setBrowserSpeechLang(nextLocale);
+              if (running === 'mic' && browserMicActiveRef.current) {
+                manualSpeechLangRef.current = true;
+                const activeRun = runId.current;
+                const prev = rec.current;
+                let timerId: number | null = null;
+                rec.current = {
+                  stop: () => {
+                    if (timerId !== null) clearTimeout(timerId);
+                  },
+                };
+                prev?.stop();
+                setFeedback(`Switched mic language to ${nextLang === 'hi' ? 'Hindi' : nextLang === 'gu' ? 'Gujarati' : 'English'}.`);
+                timerId = window.setTimeout(() => {
+                  if (runId.current === activeRun) startBrowserMic(activeRun, nextLocale);
+                }, 80);
+              }
+            }}
           >
             <option value="en">English</option>
             <option value="hi">हिन्दी (Hindi)</option>
             <option value="gu">ગુજરાતી (Gujarati)</option>
           </select>
-          <span className="lang-auto" title={stt ? `Language is detected on every sentence by ${stt}` : 'Add the speech engine key to detect language automatically. The browser engine listens in English and Hindi.'}>
-            {stt ? 'English · हिन्दी · ગુજરાતી (auto)' : 'Live mic: English / Hindi'}
+          <span
+            className="lang-auto"
+            title={
+              stt
+                ? `Language is detected on every sentence by ${stt}`
+                : 'No server speech key set: browser mic starts in Indian English and auto-switches to Hindi when Hindi speech is heard (or follow the language selector).'
+            }
+          >
+            {stt
+              ? 'English · हिन्दी · ગુજરાતી (auto)'
+              : browserSpeechLang === 'hi-IN'
+                ? 'Live mic: Hindi'
+                : browserSpeechLang === 'gu-IN'
+                  ? 'Live mic: Gujarati'
+                  : 'Live mic: English (auto → Hindi)'}
           </span>
           {onCall ? (
             <button className="danger big" onClick={stopAll}>

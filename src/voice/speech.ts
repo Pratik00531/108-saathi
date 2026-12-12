@@ -4,6 +4,22 @@
  */
 export type SpeechLang = 'hi-IN' | 'gu-IN' | 'en-IN';
 
+export function speechLangFor(lang: 'en' | 'hi' | 'gu'): SpeechLang {
+  if (lang === 'hi') return 'hi-IN';
+  if (lang === 'gu') return 'gu-IN';
+  return 'en-IN';
+}
+
+const HINDI_WORD_RE =
+  /\b(mera|mere|meri|bhaiya|kya|nahi|nahin|hain|hai|raha|rahi|rahe|gaya|gayi|gaye|bahut|khoon|saans|behosh|jaldi|aao|hua|hui|mein|paas|peeche|saamne|chhati|seene|dard|madad|karo|woh|unka|unki|hosh|log|ghayal|papa|mummy|gir|nikal|abhi|baat|aankh|khol|bol)\b/gi;
+
+/** Detects when a caller is speaking Hindi (Devanagari or 2+ Romanized Hindi markers) so browser STT can auto-switch from en-IN to hi-IN. */
+export function looksLikeHindi(text: string): boolean {
+  if (/[\u0900-\u097F]{2,}/.test(text)) return true;
+  const hits = new Set((text.toLowerCase().match(HINDI_WORD_RE) ?? []).map((w) => w.toLowerCase()));
+  return hits.size >= 2;
+}
+
 export interface Recogniser {
   stop: () => void;
 }
