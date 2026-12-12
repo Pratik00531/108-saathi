@@ -1,4 +1,5 @@
 import { deriveLocations } from '../locationModel';
+import { geoFor } from '../../data/areaGeo';
 import { handoffReducer, handoffStatus, initialHandoff, type HandoffState } from '../handoff';
 import type { TranscriptLine } from '../types';
 
@@ -174,5 +175,32 @@ describe('audit fixes', () => {
     expect(deriveLocations(lines, { dispatcherLocation: d }).incident?.areas).toEqual(['Maninagar']);
     const later = [...lines, caller('Sorry, accident Vatva mein hua', 5)];
     expect(deriveLocations(later, { dispatcherLocation: d }).incident?.areas).toEqual(['Vatva']);
+  });
+});
+
+describe('pan-India offline gazetteer & map zoom', () => {
+  test('matches Bengaluru and deduplicates Koramangala + Bengaluru without false ambiguity', () => {
+    const p1 = deriveLocations([caller('Road accident in Bengaluru', 1)]);
+    expect(p1.incident?.areas).toEqual(['Bengaluru']);
+    expect(geoFor('Bengaluru')).not.toBeNull();
+
+    const p2 = deriveLocations([caller('Accident in Koramangala, Bengaluru', 2)]);
+    expect(p2.incident?.areas).toEqual(['Koramangala']);
+    expect(p2.incident?.precision).not.toBe('ambiguous');
+    expect(geoFor('Koramangala')).not.toBeNull();
+  });
+
+  test('matches Mumbai, Delhi, Hyderabad and keeps cross-city caller vs incident separate', () => {
+    const m = deriveLocations([caller('Andheri West, Mumbai mein accident', 1)]);
+    expect(m.incident?.areas).toEqual(['Andheri']);
+    expect(geoFor('Andheri')).not.toBeNull();
+
+    const d = deriveLocations([caller('Patient collapsed in Connaught Place Delhi', 1)]);
+    expect(d.incident?.areas).toEqual(['Connaught Place']);
+    expect(geoFor('Connaught Place')).not.toBeNull();
+
+    const h = deriveLocations([caller('Main Mumbai mein hoon, mere bhai ka accident Bengaluru mein hua', 1)]);
+    expect(h.caller?.areas).toEqual(['Mumbai']);
+    expect(h.incident?.areas).toEqual(['Bengaluru']);
   });
 });

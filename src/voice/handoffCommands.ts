@@ -6,7 +6,7 @@ export type HandoffIntent = 'caller_at_scene' | 'dispatch' | 'approve' | 'reject
 export function parseHandoffCommand(raw: string): HandoffIntent | null {
   const t = normaliseCommand(raw);
   if (!t) return null;
-  if (/caller\s*(scene|saath|sath|patient\s*ke\s*saath)|scene\s*pe\s*(hai|he)|patient\s*ke\s*saath\s*hai/.test(t)) return 'caller_at_scene';
+  if (/caller\s*(scene|saath|sath|patient\s*ke\s*saath)|scene\s*pe\s*(hai|he)|patient\s*ke\s*saath\s*hai|(caller\s*(is\s*)?|caller's\s*)?(at|on)\s*(the\s*)?scene|(caller\s*(is\s*)?)?with\s*(the\s*)?patient/.test(t)) return 'caller_at_scene';
   if (/crew|gaadi|ambulance|એમ્બ્યુલન્સ/.test(t) && /offline|disconnect|network\s*gaya|band/.test(t)) return 'crew_offline';
   if (/crew|gaadi|ambulance/.test(t) && /online|reconnect|wapas|connect/.test(t)) return 'crew_online';
   if (/crew\s*(ack|acknowledge|confirm)|location\s*mil\s*gay|pin\s*mil\s*gay|લોકેશન\s*મળી/.test(t)) return 'crew_ack';

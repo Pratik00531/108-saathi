@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { selectStreamingProvider, VOCABULARY_KEYTERMS } from './server/asrProviders.mjs';
-import { attachStreamGateway, isOriginAllowed } from './server/streamGateway.mjs';
+import { attachStreamGateway, isOriginAllowed, resolveAllowedOrigins } from './server/streamGateway.mjs';
 
 // Load .env for local `npm start` (Docker passes variables directly).
 if (existsSync('.env')) {
@@ -57,12 +57,23 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
+const geocodeCache = new Map();
 
-function json(res, code, body) {
-  res.writeHead(code, { 'Content-Type': 'application/json' });
+function json(res, code, body, extraHeaders = {}) {
+  if (res.headersSent || res.writableEnded) return;
+  res.writeHead(code, { 'Content-Type': 'application/json', ...extraHeaders });
   res.end(JSON.stringify(body));
+}
+
+/** Thrown by readBody so the handler can answer 413 (also for chunked uploads with no Content-Length). */
+class TooLargeError extends Error {}
+
+function tooLarge(res, req, message) {
+  // Answer first, then close: the client sees a clean 413 instead of a reset socket.
+  json(res, 413, { error: message }, { Connection: 'close' });
+  res.on('finish', () => setTimeout(() => req.destroy(), 50));
 }
 
 function resetDailyCountersIfNewDay() {
@@ -127,16 +138,22 @@ function readBody(req, maxBytes = MAX_AUDIO) {
   return new Promise((resolve, reject) => {
     // Declared too large: refuse before reading, so the client gets a clean 413 instead of a reset socket.
     if (Number(req.headers['content-length'] || 0) > maxBytes) {
-      reject(new Error('too large'));
+      reject(new TooLargeError('too large'));
       return;
     }
     const chunks = [];
     let size = 0;
+    let tooBig = false;
     req.on('data', (c) => {
       size += c.length;
       if (size > maxBytes) {
-        reject(new Error('too large'));
-        req.destroy();
+        // Chunked upload over the limit: stop buffering, keep draining (bounded by the 413 + close below).
+        if (!tooBig) {
+          tooBig = true;
+          chunks.length = 0;
+          req.pause();
+          reject(new TooLargeError('too large'));
+        }
       } else chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
@@ -151,8 +168,9 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
   let audio;
   try {
     audio = await readBody(req);
-  } catch {
-    return json(res, 413, { error: 'Audio too large.' });
+  } catch (e) {
+    if (e instanceof TooLargeError) return tooLarge(res, req, 'Audio too large.');
+    return json(res, 400, { error: 'Upload failed.' });
   }
   if (audio.length < 1000) return json(res, 400, { error: 'Audio too short.' });
   // Quota is spent only on a request that will actually reach the paid engine.
@@ -203,6 +221,26 @@ async function transcribe(req, res, url, rateLimitFn = isRateLimited) {
   }
 }
 
+/**
+ * Type-checks the client line. A value like {"text":{"toString":null}} used to throw inside String() and,
+ * being in an async handler, became an unhandled rejection that killed the process.
+ */
+export function validateExtractLine(l) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return null;
+  if (typeof l.text !== 'string' || !l.text.trim() || l.text.length > 2000) return null;
+  if (typeof l.id !== 'string' || !l.id || l.id.length > 80) return null;
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+  return {
+    id: l.id,
+    text: l.text,
+    speaker: str(l.speaker, 20),
+    channel: str(l.channel, 20),
+    lang: str(l.lang, 8),
+    t: Number.isFinite(l.t) ? l.t : undefined,
+    confidence: Number.isFinite(l.confidence) ? l.confidence : undefined,
+  };
+}
+
 async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   const ip = getClientIp(req);
   if (rateLimitFn(ip, 'extract')) return json(res, 429, { error: 'Too many extraction requests, wait a minute.' });
@@ -211,8 +249,9 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   let raw;
   try {
     raw = await readBody(req, 64 * 1024);
-  } catch {
-    return json(res, 413, { error: 'Payload too large.' });
+  } catch (e) {
+    if (e instanceof TooLargeError) return tooLarge(res, req, 'Payload too large.');
+    return json(res, 400, { error: 'Upload failed.' });
   }
   let body;
   try {
@@ -220,8 +259,10 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   } catch {
     return json(res, 400, { error: 'Invalid JSON.' });
   }
-  const line = body?.line;
-  if (!line?.text || !line?.id) return json(res, 400, { error: 'Missing line payload.' });
+  const line = validateExtractLine(body?.line);
+  if (!line) return json(res, 400, { error: 'Missing or invalid line payload.' });
+  body.missingFields = Array.isArray(body.missingFields) ? body.missingFields.filter((f) => typeof f === 'string' && VALID_FIELDS.has(f)) : [];
+  body.compactState = body.compactState && typeof body.compactState === 'object' && !Array.isArray(body.compactState) ? body.compactState : {};
   // Never send dispatcher speech, unclear audio or low-confidence text to the LLM (and do not spend quota on it).
   const confidence = typeof line.confidence === 'number' ? line.confidence : 1;
   if (line.speaker === 'dispatcher' || line.channel === 'dispatcher' || confidence < 0.6 || /\[unclear\]/i.test(String(line.text))) {
@@ -275,20 +316,64 @@ async function extractDelta(req, res, rateLimitFn = isRateLimited) {
   }
 }
 
+async function geocodeIndia(req, res, url, rateLimitFn = isRateLimited) {
+  const ip = getClientIp(req);
+  if (rateLimitFn(ip, 'geocode')) return json(res, 429, { found: false, error: 'Too many requests.' });
+  const q = (url.searchParams.get('q') || '').trim();
+  if (q.length < 2 || q.length > 120) return json(res, 400, { found: false });
+  const cacheKey = q.toLowerCase();
+  if (geocodeCache.has(cacheKey)) return json(res, 200, geocodeCache.get(cacheKey));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const r = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&q=${encodeURIComponent(q)}`,
+      {
+        headers: { 'User-Agent': '108-Saathi/1.0 (emergency-dispatch-demo)', Accept: 'application/json' },
+        signal: controller.signal,
+      },
+    );
+    if (!r.ok) return json(res, 200, { found: false });
+    const rows = await r.json();
+    const top = Array.isArray(rows) ? rows[0] : null;
+    const lat = Number(top?.lat);
+    const lng = Number(top?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 6.5 || lat > 37.5 || lng < 68.0 || lng > 97.5) {
+      return json(res, 200, { found: false });
+    }
+    const result = { found: true, lat, lng, radiusKm: 2.5, label: String(top.display_name || q).slice(0, 120) };
+    if (geocodeCache.size >= 500) geocodeCache.delete(geocodeCache.keys().next().value);
+    geocodeCache.set(cacheKey, result);
+    return json(res, 200, result);
+  } catch {
+    return json(res, 200, { found: false });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createAppServer(options = {}) {
   const streamingProvider = selectStreamingProvider(options.env || process.env);
   const rateLimitFn = options.rateLimiter || createRateLimiter(options.rateLimitPerMin ?? 60);
   const env = options.env || process.env;
   const requirePostOrigin =
     options.requireOrigin !== undefined ? Boolean(options.requireOrigin) : env.NODE_ENV === 'production' && env.ALLOW_NON_BROWSER_API !== 'true';
-  const allowedOrigins = new Set(
-    String(options.allowedOrigins ?? env.ALLOWED_WS_ORIGINS ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url || '/', 'http://localhost');
+  const allowedOrigins = resolveAllowedOrigins(env, options.allowedOrigins);
+  const server = createServer((req, res) => {
+    // Any bug in one request answers 500 for that request only; it can never take the process down.
+    handleRequest(req, res).catch((e) => {
+      console.error('[http] handler error:', e instanceof Error ? e.message : e);
+      json(res, 500, { error: 'Internal error.' });
+    });
+  });
+  const handleRequest = async (req, res) => {
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      return json(res, 400, { error: 'Bad request URL.' }); // "GET http://[bad" used to crash the process
+    }
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
     if (url.pathname.startsWith('/api/') && req.method === 'POST' && !isOriginAllowed(req, allowedOrigins, requirePostOrigin)) {
       return json(res, 403, { error: 'Cross-origin request blocked.' });
@@ -309,6 +394,7 @@ export function createAppServer(options = {}) {
           : `Speech engine: browser + WebSocket stream (${streamingProvider}). Facts: streaming rules (${VOCABULARY_KEYTERMS.length} contextual terms). No external keys set.`,
       });
     }
+    if (url.pathname === '/api/geocode' && req.method === 'GET') return geocodeIndia(req, res, url, rateLimitFn);
     if (url.pathname === '/api/transcribe' && req.method === 'POST') return transcribe(req, res, url, rateLimitFn);
     if (url.pathname === '/api/extract' && req.method === 'POST') return extractDelta(req, res, rateLimitFn);
 
@@ -328,7 +414,7 @@ export function createAppServer(options = {}) {
         json(res, 503, { error: 'App not built. Run npm run build.' });
       }
     }
-  });
+  };
 
   const gateway = attachStreamGateway(server, {
     path: '/ws/stream',
@@ -341,6 +427,8 @@ export function createAppServer(options = {}) {
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
+  // Last line of defence: log, never die, on a stray rejected promise (Node >= 15 exits on these by default).
+  process.on('unhandledRejection', (e) => console.error('[process] unhandled rejection:', e instanceof Error ? e.message : e));
   const PORT = Number(process.env.PORT || 3000);
   const { server } = createAppServer();
   server.listen(PORT, () =>

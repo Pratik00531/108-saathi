@@ -19,7 +19,7 @@ export function computeUrgency(fields: CaseFields): UrgencyResult {
   if (v('breathing') === 'difficult') serious.push('difficulty breathing reported');
   if (v('bleeding') === 'yes') serious.push('bleeding reported');
   const inc = v('incident');
-  if (inc && ['accident', 'fall', 'burn', 'labour', 'poisoning'].includes(inc)) serious.push(`${inc} reported`);
+  if (inc && ['accident', 'fall', 'burn', 'labour', 'poisoning', 'stroke', 'electrocution', 'drowning', 'seizure'].includes(inc)) serious.push(`${inc} reported`);
   const n = Number(v('patients'));
   if (n >= 2) serious.push(`${n} patients reported`);
 

@@ -127,9 +127,10 @@ describe('108 Saathi – care first', () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
     }
-    const aside = container.querySelector('aside.guide')!;
-    const first = aside.firstElementChild as HTMLElement;
-    expect(first.classList.contains('sheet')).toBe(true);
+    // First aid is offered in the next-action bar, above everything else on screen.
+    const next = container.querySelector('section.next')!;
+    expect(next.textContent).toMatch(/Choking/i);
+    expect(next.textContent).toContain('Read to caller');
     const input = container.querySelector('.cmd-field input') as HTMLInputElement;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;

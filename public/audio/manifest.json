@@ -10,8 +10,8 @@
       "role": "caller in handoff-correction"
     },
     "cjVigY5qzO86Huf0OWal": {
-      "name": "Eric (highway crash)",
-      "role": "caller in multilingual-multi-patient"
+      "name": "Eric (passer-by, second caller)",
+      "role": "caller in second-caller-same-incident"
     },
     "cgSgspJ2msm6clMCkdW9": {
       "name": "Jessica (granddaughter, collapse)",
@@ -90,6 +90,14 @@
       "handoff-correction/06.mp3",
       "handoff-correction/07.mp3",
       "handoff-correction/08.mp3"
+    ],
+    "second-caller-same-incident": [
+      "second-caller-same-incident/00.mp3",
+      "second-caller-same-incident/01.mp3",
+      "second-caller-same-incident/02.mp3",
+      "second-caller-same-incident/03.mp3",
+      "second-caller-same-incident/04.mp3",
+      "second-caller-same-incident/05.mp3"
     ]
   }
 }

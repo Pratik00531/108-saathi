@@ -158,7 +158,8 @@ describe('108 Saathi – full UI and safety QA', () => {
     expect(row(container, 'Bleeding').textContent).toContain('No bleeding');
     expect(container.querySelector('.u-level')?.textContent).toBe('Serious');
     expect(container.textContent).toContain('Labour / delivery');
-    expect(container.querySelector('.ask blockquote')?.textContent).toMatch(/[઀-૿]/);
+    // The next question is shown in Gujarati, the caller's language (as the follow-up under the first-aid offer).
+    expect(container.querySelector('section.next')?.textContent).toMatch(/[઀-૿]/);
   });
 
   it('English choking: choking card from the English call', async () => {

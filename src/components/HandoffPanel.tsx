@@ -1,42 +1,157 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocationClaim, LocationPicture } from '../engine/locationModel';
 import { handoffStatus, latestVersion, STATUS_TEXT, type HandoffAction, type HandoffState, type PinVersion } from '../engine/handoff';
-import { AREA_GEO, MAP_BOUNDS, geoFor } from '../data/areaGeo';
+import {
+  AREA_GEO,
+  INDIA_OUTLINE,
+  INDIA_OVERVIEW_CITIES,
+  geoFor,
+  registerRuntimeGeo,
+  type AreaGeo,
+} from '../data/areaGeo';
 
 const W = 340;
 const H = 300;
-const PX_PER_KM = H / ((MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat) * 111);
-const x = (lng: number) => ((lng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng)) * W;
-const y = (lat: number) => ((MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * H;
-const toLatLng = (px: number, py: number) => ({
-  lng: MAP_BOUNDS.minLng + (px / W) * (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng),
-  lat: MAP_BOUNDS.maxLat - (py / H) * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat),
-});
+const TILE_SIZE = 256;
+
+function project(lat: number, lng: number, zoom: number) {
+  const scale = TILE_SIZE * 2 ** zoom;
+  const sinLat = Math.sin((lat * Math.PI) / 180);
+  const clamped = Math.max(-0.9999, Math.min(0.9999, sinLat));
+  const wx = ((lng + 180) / 360) * scale;
+  const wy = (0.5 - Math.log((1 + clamped) / (1 - clamped)) / (4 * Math.PI)) * scale;
+  return { wx, wy };
+}
+
+function unproject(wx: number, wy: number, zoom: number) {
+  const scale = TILE_SIZE * 2 ** zoom;
+  const lng = (wx / scale) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * wy) / scale;
+  const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return { lat, lng };
+}
+
+function pxPerKm(lat: number, zoom: number): number {
+  const metersPerPx = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (TILE_SIZE * 2 ** zoom);
+  return 1000 / Math.max(metersPerPx, 1);
+}
+
+interface Viewport {
+  centerLat: number;
+  centerLng: number;
+  zoom: number;
+}
+
+const INDIA_OVERVIEW: Viewport = { centerLat: 22.0, centerLng: 79.0, zoom: 3.9 };
+
+function computeViewport(
+  picture: LocationPicture | undefined,
+  pin: PinVersion | null,
+  draft: { lat: number; lng: number } | null | undefined,
+  zoomDelta: number,
+  forceIndia: boolean,
+): Viewport {
+  if (forceIndia) return { ...INDIA_OVERVIEW, zoom: Math.max(3.5, Math.min(15, INDIA_OVERVIEW.zoom + zoomDelta)) };
+  const pts: { lat: number; lng: number; radiusKm: number }[] = [];
+  const pushGeo = (g: AreaGeo | null) => {
+    if (g) pts.push({ lat: g.lat, lng: g.lng, radiusKm: g.radiusKm });
+  };
+  for (const claim of [picture?.unassigned, picture?.caller, picture?.incident]) {
+    if (!claim) continue;
+    for (const a of claim.areas) pushGeo(geoFor(a));
+    if (!claim.areas.length && claim.landmark) pushGeo(geoFor(claim.landmark));
+  }
+  if (pin) {
+    if (pin.lat !== null && pin.lng !== null) pts.push({ lat: pin.lat, lng: pin.lng, radiusKm: 1.5 });
+    else if (pin.areas[0]) pushGeo(geoFor(pin.areas[0]));
+  }
+  if (draft) pts.push({ lat: draft.lat, lng: draft.lng, radiusKm: 1.5 });
+
+  let base: Viewport;
+  if (!pts.length) {
+    base = INDIA_OVERVIEW;
+  } else if (pts.length === 1) {
+    const r = pts[0].radiusKm;
+    const z = r <= 1.5 ? 12.6 : r <= 3.0 ? 11.8 : r <= 7.0 ? 10.8 : 9.8;
+    base = { centerLat: pts[0].lat, centerLng: pts[0].lng, zoom: z };
+  } else {
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    for (const p of pts) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng;
+      if (p.lng > maxLng) maxLng = p.lng;
+    }
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
+    let fitZoom = 12.5;
+    for (let z = 12.5; z >= 4.0; z -= 0.25) {
+      const tl = project(maxLat, minLng, z);
+      const br = project(minLat, maxLng, z);
+      if (br.wx - tl.wx <= W - 90 && br.wy - tl.wy <= H - 80) {
+        fitZoom = z;
+        break;
+      }
+      fitZoom = z;
+    }
+    base = { centerLat, centerLng, zoom: fitZoom };
+  }
+
+  return {
+    centerLat: base.centerLat,
+    centerLng: base.centerLng,
+    zoom: Math.max(3.5, Math.min(15, base.zoom + zoomDelta)),
+  };
+}
 
 const ROLE_COLOR = { caller: 'var(--blue)', incident: 'var(--signal)', unassigned: 'var(--muted)' } as const;
 
-function AreaShapes({ claim }: { claim: LocationClaim }) {
+type Projector = {
+  sx: (lat: number, lng: number) => { x: number; y: number };
+  rKm: (lat: number, km: number) => number;
+};
+
+function AreaShapes({ claim, proj }: { claim: LocationClaim; proj: Projector }) {
   const color = ROLE_COLOR[claim.role];
   const ambiguous = claim.precision === 'ambiguous';
+  const entries = claim.areas.length
+    ? claim.areas.map((a) => ({ label: a, g: geoFor(a) }))
+    : claim.landmark
+      ? [{ label: claim.landmark, g: geoFor(claim.landmark) }]
+      : [];
   return (
     <g>
-      {claim.areas.map((a) => {
-        const g = geoFor(a);
+      {entries.map(({ label, g }) => {
         if (!g) return null;
+        const pt = proj.sx(g.lat, g.lng);
+        const rPx = Math.max(8, Math.min(110, proj.rKm(g.lat, g.radiusKm)));
         return (
-          <g key={a}>
+          <g key={label}>
             <circle
-              cx={x(g.lng)}
-              cy={y(g.lat)}
-              r={g.radiusKm * PX_PER_KM}
+              cx={pt.x}
+              cy={pt.y}
+              r={rPx}
               fill={color}
-              fillOpacity={ambiguous ? 0.06 : 0.14}
+              fillOpacity={ambiguous ? 0.08 : 0.16}
               stroke={ambiguous ? 'var(--amber)' : color}
               strokeWidth={2}
               strokeDasharray={ambiguous ? '5 4' : undefined}
             />
-            <text x={x(g.lng)} y={y(g.lat) - g.radiusKm * PX_PER_KM - 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={color}>
-              {claim.role === 'caller' ? 'Caller' : claim.role === 'incident' ? 'Incident' : '?'}: {a}
+            <text
+              x={pt.x}
+              y={pt.y - rPx - 4}
+              textAnchor="middle"
+              fontSize="11"
+              fontWeight="700"
+              fill={color}
+              stroke="#fff"
+              strokeWidth="2.5"
+              paintOrder="stroke"
+            >
+              {claim.role === 'caller' ? 'Caller' : claim.role === 'incident' ? 'Incident' : '?'}: {label}
               {ambiguous ? ' (unsure)' : ''}
             </text>
           </g>
@@ -46,51 +161,213 @@ function AreaShapes({ claim }: { claim: LocationClaim }) {
   );
 }
 
-function Pin({ v, label }: { v: PinVersion; label: string }) {
+function Pin({ v, label, proj }: { v: PinVersion; label: string; proj: Projector }) {
   const g = v.lat !== null && v.lng !== null ? { lat: v.lat, lng: v.lng } : v.areas[0] ? geoFor(v.areas[0]) : null;
   if (!g) return null;
-  const px = x(g.lng);
-  const py = y(g.lat);
+  const pt = proj.sx(g.lat, g.lng);
   return (
     <g>
-      <path d={`M${px} ${py} l-8 -16 a9 9 0 1 1 16 0 z`} fill="var(--ink)" />
-      <text x={px} y={py - 17} textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff">
+      <path d={`M${pt.x} ${pt.y} l-8 -16 a9 9 0 1 1 16 0 z`} fill="var(--ink)" />
+      <text x={pt.x} y={pt.y - 17} textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff">
         {label}
       </text>
     </g>
   );
 }
 
-function MiniMap({ picture, pin, draft, onPick }: { picture?: LocationPicture; pin: PinVersion | null; draft?: { lat: number; lng: number } | null; onPick?: (p: { lat: number; lng: number }) => void }) {
+function MiniMap({
+  picture,
+  pin,
+  draft,
+  onPick,
+}: {
+  picture?: LocationPicture;
+  pin: PinVersion | null;
+  draft?: { lat: number; lng: number } | null;
+  onPick?: (p: { lat: number; lng: number }) => void;
+}) {
+  const [zoomDelta, setZoomDelta] = useState(0);
+  const [forceIndia, setForceIndia] = useState(false);
+  const [loadedTiles, setLoadedTiles] = useState(0);
+  const [failedTiles, setFailedTiles] = useState<Record<string, true>>({});
+
+  const focusSig = [
+    picture?.incident?.id ?? '',
+    picture?.caller?.id ?? '',
+    picture?.unassigned?.id ?? '',
+    pin?.version ?? '',
+  ].join('|');
+
+  useEffect(() => {
+    setZoomDelta(0);
+    setForceIndia(false);
+  }, [focusSig]);
+
+  const view = useMemo(
+    () => computeViewport(picture, pin, draft, zoomDelta, forceIndia),
+    [picture, pin, draft, zoomDelta, forceIndia],
+  );
+
+  const centerWorld = useMemo(() => project(view.centerLat, view.centerLng, view.zoom), [view]);
+
+  const proj: Projector = useMemo(
+    () => ({
+      sx: (lat: number, lng: number) => {
+        const p = project(lat, lng, view.zoom);
+        return { x: W / 2 + (p.wx - centerWorld.wx), y: H / 2 + (p.wy - centerWorld.wy) };
+      },
+      rKm: (lat: number, km: number) => km * pxPerKm(lat, view.zoom),
+    }),
+    [centerWorld, view.zoom],
+  );
+
+  // Visible OpenStreetMap tiles (zero-key progressive layer; falls back silently to SVG if offline)
+  const tileZoom = Math.max(4, Math.min(16, Math.round(view.zoom)));
+  const tiles = useMemo(() => {
+    const scaleRatio = 2 ** (view.zoom - tileZoom);
+    const tilePxInView = TILE_SIZE * scaleRatio;
+    const leftWorld = (centerWorld.wx - W / 2) / scaleRatio;
+    const rightWorld = (centerWorld.wx + W / 2) / scaleRatio;
+    const topWorld = (centerWorld.wy - H / 2) / scaleRatio;
+    const bottomWorld = (centerWorld.wy + H / 2) / scaleRatio;
+    const maxTileIdx = 2 ** tileZoom - 1;
+    const txMin = Math.max(0, Math.floor(leftWorld / TILE_SIZE));
+    const txMax = Math.min(maxTileIdx, Math.floor(rightWorld / TILE_SIZE));
+    const tyMin = Math.max(0, Math.floor(topWorld / TILE_SIZE));
+    const tyMax = Math.min(maxTileIdx, Math.floor(bottomWorld / TILE_SIZE));
+    const out: { key: string; url: string; leftPct: number; topPct: number; wPct: number; hPct: number }[] = [];
+    for (let tx = txMin; tx <= txMax; tx++) {
+      for (let ty = tyMin; ty <= tyMax; ty++) {
+        const leftSvg = W / 2 + tx * tilePxInView - centerWorld.wx;
+        const topSvg = H / 2 + ty * tilePxInView - centerWorld.wy;
+        const key = `${tileZoom}/${tx}/${ty}`;
+        out.push({
+          key,
+          url: `https://tile.openstreetmap.org/${tileZoom}/${tx}/${ty}.png`,
+          leftPct: (leftSvg / W) * 100,
+          topPct: (topSvg / H) * 100,
+          wPct: (tilePxInView / W) * 100,
+          hPct: (tilePxInView / H) * 100,
+        });
+      }
+    }
+    return out.slice(0, 12);
+  }, [centerWorld, tileZoom, view.zoom]);
+
+  const indiaPath = useMemo(() => {
+    const pts = INDIA_OUTLINE.map(([lat, lng]) => {
+      const p = proj.sx(lat, lng);
+      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+    });
+    return `M${pts.join(' L')} Z`;
+  }, [proj]);
+
+  const sabarmatiPath = useMemo(() => {
+    if (view.zoom < 9.5) return null;
+    const p1 = proj.sx(23.1, 72.588);
+    const c1 = proj.sx(23.07, 72.583);
+    const c2 = proj.sx(23.03, 72.575);
+    const p2 = proj.sx(23.0, 72.568);
+    const c3 = proj.sx(22.95, 72.56);
+    const p3 = proj.sx(22.91, 72.555);
+    if (p2.x < -80 || p2.x > W + 80 || p2.y < -80 || p2.y > H + 80) return null;
+    return `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} S ${c3.x.toFixed(1)} ${c3.y.toFixed(1)}, ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`;
+  }, [proj, view.zoom]);
+
+  const visibleLabels = useMemo(() => {
+    const names = view.zoom <= 6.5 ? INDIA_OVERVIEW_CITIES : Object.keys(AREA_GEO);
+    const out: { name: string; x: number; y: number }[] = [];
+    for (const name of names) {
+      const g = AREA_GEO[name];
+      if (!g) continue;
+      if (view.zoom > 6.5 && view.zoom < 10.5 && g.parentCity) continue; // at city/state zoom show cities cleanly, not 100 ward labels
+      const p = proj.sx(g.lat, g.lng);
+      if (p.x >= 8 && p.x <= W - 28 && p.y >= 10 && p.y <= H - 8) {
+        out.push({ name, x: p.x, y: p.y });
+      }
+      if (out.length >= 42) break;
+    }
+    return out;
+  }, [proj, view.zoom]);
+
+  const hasTiles = loadedTiles > 0;
+
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      className="loc-map"
-      role="img"
-      aria-label="Offline area map of Ahmedabad (approximate areas)"
-      onClick={(e) => {
-        if (!onPick) return;
-        const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-        onPick(toLatLng(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H));
-      }}
-    >
-      <rect width={W} height={H} fill="#eef1ee" />
-      {/* Sabarmati river (schematic) */}
-      <path d={`M${x(72.588)} 0 C ${x(72.583)} ${y(23.07)}, ${x(72.575)} ${y(23.03)}, ${x(72.568)} ${y(23.0)} S ${x(72.56)} ${y(22.95)}, ${x(72.555)} ${H}`} stroke="#9cc3d9" strokeWidth="6" fill="none" />
-      {Object.entries(AREA_GEO).map(([name, g]) => (
-        <g key={name}>
-          <circle cx={x(g.lng)} cy={y(g.lat)} r={1.8} fill="#9aa3a8" />
-          <text x={x(g.lng) + 3} y={y(g.lat) + 3} fontSize="7.5" fill="#8a9398">
-            {name.replace(' Hospital', ' H.').replace('Civil Hospital Asarwa', 'Civil H.')}
-          </text>
-        </g>
-      ))}
-      {picture?.unassigned && <AreaShapes claim={picture.unassigned} />}
-      {picture?.caller && <AreaShapes claim={picture.caller} />}
-      {picture?.incident && <AreaShapes claim={picture.incident} />}
-      {draft && <circle cx={x(draft.lng)} cy={y(draft.lat)} r={6} fill="none" stroke="var(--ink)" strokeWidth={2} strokeDasharray="3 2" />}
-      {pin && <Pin v={pin} label={`v${pin.version}`} />}
-    </svg>
+    <div className="loc-map-wrap">
+      <div className="loc-tiles" aria-hidden="true">
+        {tiles.map(
+          (t) =>
+            !failedTiles[t.key] && (
+              <img
+                key={t.key}
+                src={t.url}
+                alt=""
+                referrerPolicy="no-referrer"
+                onLoad={() => setLoadedTiles((n) => n + 1)}
+                onError={() => setFailedTiles((prev) => (prev[t.key] ? prev : { ...prev, [t.key]: true }))}
+                style={{
+                  left: `${t.leftPct}%`,
+                  top: `${t.topPct}%`,
+                  width: `${t.wPct}%`,
+                  height: `${t.hPct}%`,
+                }}
+              />
+            ),
+        )}
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className={`loc-map ${hasTiles ? 'with-tiles' : ''}`}
+        role="img"
+        aria-label="All-India hybrid area map (offline vector base with live tiles when online; approximate areas only)"
+        onClick={(e) => {
+          if (!onPick) return;
+          const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+          const sx = ((e.clientX - r.left) / r.width) * W;
+          const sy = ((e.clientY - r.top) / r.height) * H;
+          onPick(unproject(centerWorld.wx + (sx - W / 2), centerWorld.wy + (sy - H / 2), view.zoom));
+        }}
+      >
+        <rect width={W} height={H} fill={hasTiles ? 'transparent' : '#eef1ee'} />
+        <path
+          d={indiaPath}
+          fill={hasTiles ? 'none' : '#e1e7e1'}
+          stroke={hasTiles ? 'none' : '#b7c3b8'}
+          strokeWidth={1.4}
+        />
+        {sabarmatiPath && !hasTiles && <path d={sabarmatiPath} stroke="#9cc3d9" strokeWidth="6" fill="none" />}
+        {!hasTiles &&
+          visibleLabels.map((pt) => (
+            <g key={pt.name}>
+              <circle cx={pt.x} cy={pt.y} r={1.8} fill="#7e888d" />
+              <text x={pt.x + 3} y={pt.y + 3} fontSize="7.5" fill="#6b7479">
+                {pt.name.replace(' Hospital', ' H.').replace('Civil Hospital Asarwa', 'Civil H.')}
+              </text>
+            </g>
+          ))}
+        {picture?.unassigned && <AreaShapes claim={picture.unassigned} proj={proj} />}
+        {picture?.caller && <AreaShapes claim={picture.caller} proj={proj} />}
+        {picture?.incident && <AreaShapes claim={picture.incident} proj={proj} />}
+        {draft &&
+          (() => {
+            const d = proj.sx(draft.lat, draft.lng);
+            return <circle cx={d.x} cy={d.y} r={6} fill="none" stroke="var(--ink)" strokeWidth={2} strokeDasharray="3 2" />;
+          })()}
+        {pin && <Pin v={pin} label={`v${pin.version}`} proj={proj} />}
+      </svg>
+      <div className="loc-map-controls" onClick={(e) => e.stopPropagation()}>
+        <span className="loc-map-mode">{hasTiles ? 'All-India · OSM' : 'All-India · offline'}</span>
+        <button type="button" aria-label="Zoom in map" onClick={() => setZoomDelta((d) => Math.min(6, d + 1))}>
+          +
+        </button>
+        <button type="button" aria-label="Zoom out map" onClick={() => setZoomDelta((d) => Math.max(-6, d - 1))}>
+          −
+        </button>
+        <button type="button" aria-label="Show full India map" onClick={() => setForceIndia((v) => !v)}>
+          {forceIndia ? 'Focus' : 'India'}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -124,6 +401,41 @@ export function HandoffPanel({
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [checkedWithCaller, setCheckedWithCaller] = useState(false);
+  const [, setGeoVersion] = useState(0);
+  const triedGeo = useRef<Set<string>>(new Set());
+
+  // Optional online India-only fallback lookup for unlisted towns/landmarks (fails silently when offline).
+  useEffect(() => {
+    const queries: string[] = [];
+    for (const c of [picture.incident, picture.caller, picture.unassigned]) {
+      if (!c) continue;
+      for (const a of c.areas) {
+        if (!geoFor(a)) queries.push(a);
+      }
+      if (!c.areas.length && c.landmark && !geoFor(c.landmark)) {
+        queries.push(c.landmark.replace(/\s*·\s*/g, ', '));
+      }
+    }
+    const pending = [...new Set(queries)].filter((q) => !triedGeo.current.has(q.toLowerCase()));
+    if (!pending.length) return;
+
+    let cancelled = false;
+    for (const q of pending.slice(0, 2)) {
+      triedGeo.current.add(q.toLowerCase());
+      fetch(`/api/geocode?q=${encodeURIComponent(q)}`)
+        .then((r) => (r && r.ok ? r.json() : null))
+        .then((d: { found?: boolean; lat?: number; lng?: number; radiusKm?: number } | null) => {
+          if (cancelled || !d?.found || typeof d.lat !== 'number' || typeof d.lng !== 'number') return;
+          registerRuntimeGeo(q, { lat: d.lat, lng: d.lng, radiusKm: d.radiusKm ?? 2.5 });
+          setGeoVersion((v) => v + 1);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [picture]);
+
   const pinLabel = (a: string) => (geoFor(a) ? a : `${a} (no map pin)`);
   const uncertain = picture.uncertainChange;
   const uncertainNote = uncertain && (

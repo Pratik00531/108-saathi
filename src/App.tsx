@@ -9,13 +9,18 @@ import libraryJson from './data/protocol-library.json';
 import { Transcript, type LiveSpeech } from './components/Transcript';
 import { DispatchCard } from './components/DispatchCard';
 import { Icon } from './components/Icon';
-import { AskNextPanel, ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
+import { ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
 import { parseHandoffCommand } from './voice/handoffCommands';
 import { deriveLocations, sameLocation } from './engine/locationModel';
 import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } from './engine/handoff';
 import { matchAreas } from './engine/extractor';
 import { HandoffPanel } from './components/HandoffPanel';
+import { NextAction, ReadBack } from './components/NextAction';
+import { RecentIncidents } from './components/RecentIncidents';
+import { matchIncident, type IncidentRecord } from './engine/cluster';
+import { recallLandmark, rememberLandmark, type LandmarkMemory } from './engine/memory';
+import { clearBoard, linkCall, loadIncidents, loadLandmarks, onBoardChange, saveIncident, saveLandmarks } from './engine/board';
 import { geoFor } from './data/areaGeo';
 import { speechSupported, startRecogniser, type Recogniser } from './voice/speech';
 import { CallAudio, loadManifest, speakWithBrowser, wait, type AudioManifest } from './voice/callAudio';
@@ -66,6 +71,10 @@ export default function App() {
     const areas = matchAreas(parts[0]);
     return { areas, landmark: parts.slice(1).join(' · ') || null, text: locConfirm.value, afterT: locConfirm.afterT };
   }, [locConfirm]);
+  useEffect(() => {
+    if (dispatcherLocation) rememberPlaceRef.current(dispatcherLocation.areas, dispatcherLocation.landmark);
+  }, [dispatcherLocation]);
+  const rememberPlaceRef = useRef<(areas: string[], landmark: string | null) => void>(() => undefined);
   const picture = useMemo(
     () => deriveLocations(state.lines, { callerAtScene, dispatcherLocation }),
     [state.lines, callerAtScene, dispatcherLocation],
@@ -80,9 +89,11 @@ export default function App() {
     const fmt = (areas: string[], landmark: string | null) => [areas.join(' / '), landmark].filter(Boolean).join(' · ');
     if (a.type === 'DISPATCH' && !latestVersion(before)) {
       dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.pin.areas, a.pin.landmark) });
+      rememberPlace(a.pin.areas, a.pin.landmark);
     }
     if (a.type === 'APPROVE' && before.proposal) {
       dispatch({ type: 'SET_FIELD', field: 'location', value: fmt(a.areas ?? before.proposal.areas, before.proposal.landmark) });
+      rememberPlace(a.areas ?? before.proposal.areas, before.proposal.landmark);
     }
   };
 
@@ -109,6 +120,37 @@ export default function App() {
   }, [picture.incident, handoff]);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  // ---- shared desk board: recent incidents from every desk + landmark memory ----
+  const deskId = useMemo(() => `desk-${Math.random().toString(36).slice(2, 6)}`, []);
+  const [incidents, setIncidents] = useState<IncidentRecord[]>(() => loadIncidents());
+  const [landmarks, setLandmarks] = useState<LandmarkMemory>(() => loadLandmarks());
+  useEffect(
+    () =>
+      onBoardChange(() => {
+        setIncidents(loadIncidents());
+        setLandmarks(loadLandmarks());
+      }),
+    [],
+  );
+  const [linkedTo, setLinkedTo] = useState<string | null>(null);
+  const rememberedOnce = useRef(new Set<string>());
+  const [notSame, setNotSame] = useState<string[]>([]);
+  const callId = String(state.startedAt).slice(-5);
+  // eslint-disable-next-line prefer-const
+  let rememberPlace: (areas: string[], landmark: string | null) => void;
+  rememberPlace = (areas: string[], landmark: string | null) => {
+    if (areas.length !== 1 || !landmark) return;
+    // One call confirms a landmark once, however many buttons led there.
+    const onceKey = `${callId}|${areas[0]}|${landmark}`;
+    if (rememberedOnce.current.has(onceKey)) return;
+    rememberedOnce.current.add(onceKey);
+    const g = geoFor(areas[0]);
+    const next = rememberLandmark(loadLandmarks(), { landmark, area: areas[0], lat: g?.lat ?? null, lng: g?.lng ?? null, at: Date.now() });
+    saveLandmarks(next);
+    setLandmarks(next);
+  };
+  rememberPlaceRef.current = rememberPlace;
 
   const [demoId, setDemoId] = useState(DEMO_CALLS[0].id);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -215,6 +257,8 @@ export default function App() {
     setLocConfirm(null);
     setCallKey((k) => k + 1);
     setCallerAtScene(false);
+    setLinkedTo(null);
+    setNotSame([]);
     setFeedback('');
   };
 
@@ -325,6 +369,9 @@ export default function App() {
         }
         if (runId.current !== run) return;
       }
+      // Speech for this line is over: drop caption ticks still queued for it (they used to re-show old words).
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
       setLive(null);
       if (isCaller && confidence >= 0.6) lastCallerLang.current = lineLang;
       await sessionRef.current?.handleFinal({
@@ -459,7 +506,10 @@ export default function App() {
     startBrowserMic(run);
   };
 
+  /** Voice commands for the new desk features ("same incident", "alag haadsa", "landmark sahi"). Set below. */
+  const deskCommandRef = useRef<(text: string) => boolean>(() => false);
   const runHandoffCommand = (text: string): boolean => {
+    if (deskCommandRef.current(text)) return true;
     const intent = parseHandoffCommand(text);
     if (!intent) return false;
     const now = Date.now();
@@ -589,7 +639,85 @@ export default function App() {
   const dispatched = Boolean(latestVersion(handoff));
   // Patient care comes first as soon as a first-aid card fits or is being read.
   const escalation = detectEscalation(state, LIBRARY);
-  const careFirst = Boolean(state.activeProtocol || suggestions[0] || escalation);
+  const careFirst = Boolean(state.activeProtocol || escalation);
+
+  // ---- same incident across calls + landmark memory ----
+  const callerText = state.lines
+    .filter((l) => l.speaker === 'caller' && !l.interim)
+    .slice(-4)
+    .map((l) => l.text)
+    .join(' . ');
+  const place = picture.incident ?? picture.unassigned ?? picture.caller;
+  const facts = {
+    id: callId,
+    incident: state.fields.incident.value,
+    areas: place?.areas ?? [],
+    landmark: place?.landmark ?? null,
+    callerText,
+    at: now,
+  };
+  const sameIncident =
+    !linkedTo && state.lines.length ? matchIncident(incidents.filter((r) => !notSame.includes(r.id)), facts) : null;
+  const recall = state.lines.length && landmarks.length ? recallLandmark(landmarks, callerText) : null;
+  const recordKey = JSON.stringify([facts.incident, facts.areas, facts.landmark, state.fields.patients.value, dispatched, linkedTo, callId]);
+  useEffect(() => {
+    if (!state.lines.length || linkedTo) return; // a linked call is part of the other incident
+    if (!facts.incident && !facts.areas.length) return;
+    const existing = loadIncidents().find((r) => r.id === callId);
+    saveIncident({
+      id: callId,
+      desk: deskId,
+      startedAt: state.startedAt,
+      updatedAt: Date.now(),
+      incident: facts.incident,
+      areas: facts.areas,
+      landmark: facts.landmark,
+      patients: state.fields.patients.value,
+      dispatched,
+      linkedCalls: existing?.linkedCalls ?? [],
+    });
+    setIncidents(loadIncidents());
+  }, [recordKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const linkSame = () => {
+    if (!sameIncident) return;
+    const id = sameIncident.record.id;
+    linkCall(id, callId);
+    setLinkedTo(id);
+    setIncidents(loadIncidents());
+    dispatch({ type: 'AUDIT', actor: 'dispatcher', text: `Linked this call to incident #${id} (same incident: ${sameIncident.reasons.join(', ')})`, at: Date.now() });
+    setFeedback(`Linked to #${id}. Ask how many are hurt before sending another ambulance.`);
+  };
+  const notSameIncident = () => {
+    if (!sameIncident) return;
+    setNotSame((s) => [...s, sameIncident.record.id]);
+    dispatch({ type: 'AUDIT', actor: 'dispatcher', text: `Not the same incident as #${sameIncident.record.id}`, at: Date.now() });
+  };
+  const useRecall = () => {
+    if (!recall) return;
+    const value = `${recall.entry.area} · ${recall.entry.label}`;
+    dispatch({ type: 'CONFIRM_FIELD', field: 'location', value });
+    setFeedback(`Location confirmed with the caller: ${value}.`);
+  };
+  deskCommandRef.current = (text: string) => {
+    const t = text.toLowerCase();
+    if (/same\s*incident|wahi\s*(haadsa|hadsa|accident|incident)|link\s*(karo|it|incident)/.test(t)) {
+      if (sameIncident) linkSame();
+      else setFeedback(linkedTo ? `Already linked to #${linkedTo}.` : 'No matching incident on any desk right now.');
+      return true;
+    }
+    if (/different\s*incident|alag\s*(haadsa|hadsa|accident|incident)|not\s*same/.test(t)) {
+      if (sameIncident) notSameIncident();
+      return true;
+    }
+    if (/landmark\s*(sahi|confirm|yes)|known\s*landmark/.test(t)) {
+      if (recall) useRecall();
+      else setFeedback('No remembered landmark in what the caller said.');
+      return true;
+    }
+    return false;
+  };
+  const activeCard = state.activeProtocol ? LIBRARY.find((c) => c.id === state.activeProtocol!.id) ?? null : null;
   const protocolPanel = (
     <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} escalation={escalation} />
   );
@@ -622,13 +750,14 @@ export default function App() {
         </div>
 
         <div className="controls">
-          <span className={`stream-pill ${telemetry.connectionState}`} title="Real-time speech streaming pipeline status">
+          {linkedTo && <span className="linked-pill">Linked to #{linkedTo}</span>}
+          <span
+            className={`stream-pill ${telemetry.connectionState}`}
+            title={`Speech stream: ${telemetry.connectionState}, ${telemetry.chunkMs} ms audio chunks${lastCardMs !== null ? `, last fact on the tag ${lastCardMs} ms after speech ended` : ''}${llmExtractor ? ', hybrid LLM on' : ''}`}
+          >
             <i aria-hidden />
-            {telemetry.connectionState === 'idle' ? 'Stream ready' : telemetry.connectionState}
-            {' · '}
-            {telemetry.chunkMs}ms
-            {lastCardMs !== null ? ` · ${lastCardMs}ms card` : ''}
-            {llmExtractor ? ' · hybrid LLM' : ''}
+            {telemetry.connectionState === 'idle' ? 'Ready' : telemetry.connectionState === 'connected' ? 'Live' : telemetry.connectionState}
+            {lastCardMs !== null ? ` · tag in ${lastCardMs} ms` : ''}
           </span>
           <details className="demo-menu" open={demoOpen} onToggle={(e) => setDemoOpen((e.target as HTMLDetailsElement).open)}>
             <summary>Demo calls</summary>
@@ -655,6 +784,22 @@ export default function App() {
                 </button>
                 );
               })}
+              <button
+                className="menu-item"
+                onClick={() => {
+                  clearBoard();
+                  setIncidents([]);
+                  setLandmarks([]);
+                  setDemoOpen(false);
+                  setFeedback('Desk memory cleared: recent incidents and learned landmarks.');
+                }}
+              >
+                <Icon name="ui-x" size={16} />
+                <span>
+                  <b>Clear desk memory</b>
+                  <small>Forget recent incidents and learned landmarks ({landmarks.length} saved).</small>
+                </span>
+              </button>
               <label className="menu-check">
                 <input type="checkbox" checked={speakAloud} onChange={(e) => setSpeakAloud(e.target.checked)} /> Play call audio
                 {!manifest && <small>Recorded voices not generated yet. Calls play silently.</small>}
@@ -662,7 +807,7 @@ export default function App() {
             </div>
           </details>
           <span className="lang-auto" title={stt ? `Language is detected on every sentence by ${stt}` : 'Add the speech engine key to detect language automatically. The browser engine listens in Hindi and Hinglish.'}>
-            {stt ? 'Language: automatic' : 'Language: Hindi and Hinglish (browser)'}
+            {stt ? 'हिंदी · ગુજરાતી · English (auto)' : 'Live mic: Hindi / Hinglish'}
           </span>
           {onCall ? (
             <button className="danger big" onClick={stopAll}>
@@ -681,8 +826,29 @@ export default function App() {
         </div>
       </header>
 
+      <NextAction
+        state={state}
+        lang={lang}
+        level={level}
+        escalation={escalation}
+        suggestion={suggestions[0] ?? null}
+        active={activeCard}
+        ask={ask}
+        picture={picture}
+        dispatched={dispatched}
+        sameIncident={sameIncident}
+        recall={recall}
+        dispatch={dispatch}
+        onLink={linkSame}
+        onNotSame={notSameIncident}
+        onUseRecall={useRecall}
+        onDispatch={() => runHandoffCommand('dispatch')}
+      />
+
       <main className="desk">
         <Transcript lines={state.lines} live={live} onPlayDemo={() => playDemo()} demoTitle={DEMO_CALLS.find((c) => c.id === demoId)!.title} />
+        <div className="tag-col">
+        <ReadBack state={state} lang={lang} dispatch={dispatch} recall={recall} onUseRecall={useRecall} />
         <DispatchCard
           fields={state.fields}
           urgency={level}
@@ -694,14 +860,14 @@ export default function App() {
           corrections={state.corrections}
           missingFields={state.missingFields}
         />
+        </div>
         <aside className="guide">
           {/* After dispatch the location is a one-line strip on top; before dispatch the map sits under first aid. */}
           {dispatched && handoffPanel}
           {careFirst && protocolPanel}
           {!dispatched && handoffPanel}
-          <AskNextPanel ask={ask} />
+          <RecentIncidents incidents={incidents} currentId={callId} linkedTo={linkedTo} now={now} />
           <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
-          {!careFirst && protocolPanel}
         </aside>
       </main>
 

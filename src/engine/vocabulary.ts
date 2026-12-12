@@ -1,10 +1,11 @@
 /**
- * Contextual Vocabulary System for 108 Saathi (Gujarat & Ahmedabad 108 EMS).
+ * Contextual Vocabulary System for 108 Saathi (All-India 108/112 EMS, Gujarat & Ahmedabad deep wards).
  * Supplies:
- *   1. ASR contextual biasing keyterms (cities, areas, villages, hospitals, landmarks, medical terms).
+ *   1. ASR contextual biasing keyterms (areas, cities, villages, hospitals, landmarks, medical terms).
  *   2. Multilingual alias resolution (English, Devanagari, Gujarati, phonetic/ASR variants).
  *   3. Confusable-term disambiguation so uncertain phonetic matches stay flagged instead of silently guessing.
  */
+import { AREA_GEO } from '../data/areaGeo';
 
 export interface VocabularyEntry {
   canonical: string;
@@ -14,7 +15,7 @@ export interface VocabularyEntry {
 }
 
 export const PLACE_VOCABULARY: VocabularyEntry[] = [
-  // Ahmedabad wards & suburbs
+  // ---------------- Ahmedabad wards & suburbs (deep coverage) ----------------
   { canonical: 'Naroda', category: 'area', aliases: ['narodaa', 'नरोडा', 'નરોડા', 'naroda gidc'], confusables: ['Naranpura'] },
   { canonical: 'Naranpura', category: 'area', aliases: ['नारणपुरा', 'નારણપુરા', 'naranpur'], confusables: ['Naroda'] },
   { canonical: 'Nikol', category: 'area', aliases: ['निकोल', 'નિકોલ', 'nikol gam'] },
@@ -49,12 +50,14 @@ export const PLACE_VOCABULARY: VocabularyEntry[] = [
   { canonical: 'Bhadaj', category: 'area', aliases: ['भड़ज', 'ભડજ'] },
   { canonical: 'SP Ring Road', category: 'area', aliases: ['sardar patel ring road', 'ring road', 'रिंग रोड', 'રિંગ રોડ'] },
 
-  // Gujarat cities & nearby towns/villages
+  // ---------------- Gujarat cities & nearby towns/villages ----------------
   { canonical: 'Ahmedabad', category: 'city_village', aliases: ['amdavad', 'अहमदाबाद', 'અમદાવાદ'] },
   { canonical: 'Gandhinagar', category: 'city_village', aliases: ['गांधीनगर', 'ગાંધીનગર'] },
   { canonical: 'Surat', category: 'city_village', aliases: ['सूरत', 'સુરત'] },
   { canonical: 'Vadodara', category: 'city_village', aliases: ['baroda', 'वडोदरा', 'વડોદરા'] },
   { canonical: 'Rajkot', category: 'city_village', aliases: ['राजकोट', 'રાજકોટ'] },
+  { canonical: 'Bhavnagar', category: 'city_village', aliases: ['भावनगर', 'ભાવનગર'] },
+  { canonical: 'Jamnagar', category: 'city_village', aliases: ['जामनगर', 'જામનગર'] },
   { canonical: 'Anand', category: 'city_village', aliases: ['आणंद', 'આણંદ'] },
   { canonical: 'Nadiad', category: 'city_village', aliases: ['नडियाद', 'નડિયાદ'] },
   { canonical: 'Sanand', category: 'city_village', aliases: ['साणंद', 'સાણંદ', 'sanand gidc'] },
@@ -109,8 +112,16 @@ export const AREA_ALIASES: Record<string, string> = Object.fromEntries(
   PLACE_VOCABULARY.flatMap((entry) => entry.aliases.map((alias) => [alias.toLowerCase(), entry.canonical])),
 );
 
-export const LANDMARK_RE =
-  /(petrol\s*pump|mandir|masjid|school|hospital|bus\s*stand|bus\s*stop|brts|char\s*rasta|chokdi|chowk|circle|society|flyover|station|temple|garden|market|bazaar|gidc|highway|crossing|railway|पेट्रोल\s*पंप|मंदिर|मस्जिद|स्कूल|चार\s*रस्ता|चौराहा|चौकडी|सोसाइटी|सोसायटी|अस्पताल|हॉस्पिटल|बस\s*स्टैंड|हाईवे|પેટ્રોલ\s*પંપ|મંદિર|મસ્જિદ|સ્કૂલ|ચાર\s*રસ્તા|ચોકડી|સોસાયટી|દવાખાન|હોસ્પિટલ|બસ\s*સ્ટેન્ડ|હાઈવે)/gi;
+/** Major Indian cities: helps capture landmark phrases alongside spoken street descriptions. */
+export const INDIA_CITIES =
+  'mumbai|bombay|delhi|new\\s*delhi|bengaluru|bangalore|chennai|madras|kolkata|calcutta|hyderabad|secunderabad|pune|surat|vadodara|baroda|rajkot|bhavnagar|jamnagar|gandhinagar|anand|nadiad|bharuch|junagadh|jaipur|jodhpur|udaipur|lucknow|kanpur|varanasi|noida|gurgaon|gurugram|ghaziabad|faridabad|chandigarh|ludhiana|amritsar|indore|bhopal|nagpur|nashik|thane|navi\\s*mumbai|patna|ranchi|bhubaneswar|guwahati|kochi|cochin|thiruvananthapuram|trivandrum|coimbatore|madurai|mysore|mysuru|mangalore|visakhapatnam|vizag|vijayawada|goa|panaji|dehradun|raipur|agra|meerut|srinagar|jammu|shimla';
+export const LANDMARK_RE = new RegExp(
+  '(\\b(?:' +
+    INDIA_CITIES +
+    ')\\b|\\bnear\\b|\\bopposite\\b|ke\\s*paas|ke\\s*saamne|\\bsignal\\b|\\bmetro\\b|gate\\s*(no\\.?|number)?\\s*\\d+|\\d+\\s*(st|nd|rd|th)\\s*(block|cross|main|phase|stage)|sector\\s*\\d+|\\bmall\\b|\\bnaka\\b|' +
+    /(petrol\s*pump|mandir|masjid|school|hospital|bus\s*stand|bus\s*stop|brts|char\s*rasta|chokdi|chowk|circle|society|flyover|station|temple|garden|market|bazaar|gidc|highway|crossing|railway|पेट्रोल\s*पंप|मंदिर|मस्जिद|स्कूल|चार\s*रस्ता|चौराहा|चौकडी|सोसाइटी|सोसायटी|अस्पताल|हॉस्पिटल|बस\s*स्टैंड|हाईवे|પેટ્રોલ\s*પંપ|મંદિર|મસ્જિદ|સ્કૂલ|ચાર\s*રસ્તા|ચોકડી|સોસાયટી|દવાખાન|હોસ્પિટલ|બસ\s*સ્ટેન્ડ|હાઈવે)/.source.slice(1),
+  'gi',
+);
 
 /** Non-emergency lookalike words that must NOT trigger false emergency or area matches. */
 export const MEDICAL_FALSE_FRIEND_GUARD = {
@@ -130,7 +141,9 @@ export function getContextualBiasTerms(limit = 80): string[] {
   return [...new Set(ordered)].slice(0, limit);
 }
 
-export function levenshtein(a: string, b: string): number {
+export function levenshtein(a: string, b: string, max = Infinity): number {
+  // Length gap alone already exceeds the budget: skip the O(n*m) table (stress test: 21 s freeze on long input).
+  if (Math.abs(a.length - b.length) > max) return max + 1;
   const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) dp[0][j] = j;
   for (let i = 1; i <= a.length; i++)
@@ -147,83 +160,123 @@ export interface ContextualLocationMatch {
 }
 
 const FUZZY_STOP = new Set([
-  'nikal',
-  'jaldi',
-  'hospital',
-  'accident',
-  'bleeding',
-  'breathing',
-  'conscious',
-  'unconscious',
-  'choking',
-  'delivery',
-  'pregnant',
-  'station',
-  'petrol',
-  'mandir',
-  'society',
-  'pata',
-  'nahi',
-  'chalta',
-  'sorry',
-  'actually',
-  'saans',
-  'khoon',
-  'behosh',
+  'nikal', 'jaldi', 'hospital', 'accident', 'bleeding', 'breathing', 'conscious', 'unconscious',
+  'choking', 'delivery', 'pregnant', 'station', 'petrol', 'mandir', 'society', 'pata', 'nahi',
+  'chalta', 'sorry', 'actually', 'saans', 'khoon', 'behosh', 'please', 'problem', 'people',
+  'person', 'police', 'doctor', 'patient', 'ambulance', 'caller', 'number', 'emergency',
+  'highway', 'signal', 'market', 'school', 'temple', 'bridge', 'sector', 'ground', 'cinema',
+  'driver', 'mother', 'father', 'brother', 'sister', 'husband', 'stroke', 'seizure', 'current',
+  'indoor', 'guilty', 'banner', 'calling', 'restaurant', 'minute', 'second', 'traffic',
 ]);
+
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const wordBoundaryRe = (phrase: string) => new RegExp(`(^|[^a-z])${escRe(phrase)}([^a-z]|$)`, 'i');
+
+interface CompiledPlace {
+  canonical: string;
+  canonicalRe: RegExp;
+  asciiAliases: RegExp[];
+  unicodeAliases: string[];
+  fuzzyTarget: string | null;
+  fuzzyMaxDist: number;
+}
+
+const COMPILED_PLACES: CompiledPlace[] = PLACE_VOCABULARY.map((entry) => {
+  const cLower = entry.canonical.toLowerCase();
+  const asciiAliases: RegExp[] = [];
+  const unicodeAliases: string[] = [];
+  for (const a of entry.aliases) {
+    const al = a.toLowerCase();
+    if (/^[a-z0-9\s.\-]+$/.test(al)) asciiAliases.push(wordBoundaryRe(al));
+    else unicodeAliases.push(al);
+  }
+  const fuzzyEligible = !cLower.includes(' ') && cLower.length >= 6;
+  return {
+    canonical: entry.canonical,
+    canonicalRe: wordBoundaryRe(cLower),
+    asciiAliases,
+    unicodeAliases,
+    fuzzyTarget: fuzzyEligible ? cLower : null,
+    fuzzyMaxDist: cLower.length >= 8 ? 2 : 1,
+  };
+});
+
+const EXACT_WORD_SET = new Set<string>(
+  PLACE_VOCABULARY.flatMap((e) => [e.canonical.toLowerCase(), ...e.aliases.map((a) => a.toLowerCase())]),
+);
+
+const COMPILED_HOSPITALS = HOSPITAL_VOCABULARY.map((h) => ({
+  canonical: h.canonical,
+  canonicalLower: h.canonical.toLowerCase(),
+  aliases: h.aliases.map((a) => a.toLowerCase()),
+}));
+
+/** Removes parent metro city if one of its specific localities is already in `areas` (e.g. Koramangala + Bengaluru -> Koramangala). */
+export function collapseParentCities(areas: string[]): string[] {
+  if (areas.length <= 1) return areas;
+  const parents = new Set(areas.map((a) => AREA_GEO[a]?.parentCity).filter(Boolean) as string[]);
+  if (!parents.size) return areas;
+  const specific = areas.filter((a) => !parents.has(a));
+  return specific.length ? specific : areas;
+}
 
 /**
  * Matches Indian places, hospitals, and phonetic variants with ambiguity preservation.
+ * Uses pre-compiled word-boundary matchers for zero false-friend substring hits and sub-millisecond speed.
  * If two close candidate places tie at edit distance <= 2 (e.g. phonetic confusion), both are
  * surfaced in `ambiguous` instead of silently picking one.
  */
 export function matchContextualLocations(text: string): ContextualLocationMatch {
-  const lower = text.toLowerCase();
+  const lower = text.slice(0, 1200).toLowerCase();
   const areas = new Set<string>();
   const hospitals = new Set<string>();
   const ambiguous: { raw: string; candidates: string[] }[] = [];
   let matchConfidence: ContextualLocationMatch['matchConfidence'] = 'none';
 
-  for (const entry of PLACE_VOCABULARY) {
-    const canonicalLower = entry.canonical.toLowerCase();
-    const escaped = canonicalLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, 'i').test(lower)) {
-      areas.add(entry.canonical);
+  for (const p of COMPILED_PLACES) {
+    if (p.canonicalRe.test(lower)) {
+      areas.add(p.canonical);
       matchConfidence = 'exact';
       continue;
     }
-    for (const alias of entry.aliases) {
-      if (lower.includes(alias.toLowerCase())) {
-        areas.add(entry.canonical);
-        if (matchConfidence === 'none') matchConfidence = 'alias';
+    let matchedAlias = false;
+    for (const re of p.asciiAliases) {
+      if (re.test(lower)) {
+        matchedAlias = true;
+        break;
       }
+    }
+    if (!matchedAlias) {
+      for (const ua of p.unicodeAliases) {
+        if (lower.includes(ua)) {
+          matchedAlias = true;
+          break;
+        }
+      }
+    }
+    if (matchedAlias) {
+      areas.add(p.canonical);
+      if (matchConfidence === 'none') matchConfidence = 'alias';
     }
   }
 
-  for (const h of HOSPITAL_VOCABULARY) {
-    const hLower = h.canonical.toLowerCase();
-    if (lower.includes(hLower) || h.aliases.some((a) => lower.includes(a.toLowerCase()))) {
+  for (const h of COMPILED_HOSPITALS) {
+    if (lower.includes(h.canonicalLower) || h.aliases.some((a) => lower.includes(a))) {
       hospitals.add(h.canonical);
       if (matchConfidence === 'none') matchConfidence = 'alias';
     }
   }
 
   // Phonetic/fuzzy pass for Romanised tokens >= 6 chars that did not already match cleanly.
-  const words = lower.match(/[a-z]{6,}/g) || [];
+  const words = [...new Set(lower.match(/[a-z]{6,}/g) || [])];
   for (const w of words) {
-    if (FUZZY_STOP.has(w)) continue;
-    const alreadyExact = PLACE_VOCABULARY.some(
-      (e) => e.canonical.toLowerCase() === w || e.aliases.some((a) => a.toLowerCase() === w),
-    );
-    if (alreadyExact) continue;
+    if (FUZZY_STOP.has(w) || EXACT_WORD_SET.has(w)) continue;
 
     const close: { name: string; dist: number }[] = [];
-    for (const entry of PLACE_VOCABULARY) {
-      const a = entry.canonical.toLowerCase();
-      if (a.includes(' ')) continue;
-      const maxDist = a.length >= 8 ? 2 : 1;
-      const d = levenshtein(w, a);
-      if (d <= maxDist) close.push({ name: entry.canonical, dist: d });
+    for (const p of COMPILED_PLACES) {
+      if (!p.fuzzyTarget) continue;
+      const d = levenshtein(w, p.fuzzyTarget, p.fuzzyMaxDist);
+      if (d <= p.fuzzyMaxDist) close.push({ name: p.canonical, dist: d });
     }
     if (close.length === 1) {
       areas.add(close[0].name);
@@ -244,7 +297,7 @@ export function matchContextualLocations(text: string): ContextualLocationMatch 
   }
 
   return {
-    areas: [...areas],
+    areas: collapseParentCities([...areas]),
     hospitals: [...hospitals],
     ambiguous,
     matchConfidence,

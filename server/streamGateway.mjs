@@ -14,11 +14,26 @@ export function isOriginAllowed(req, allowedOrigins, requireOrigin = false) {
     return false;
   }
   if (allowedOrigins && allowedOrigins.size > 0) {
-    if (allowedOrigins.has(originUrl.origin) || allowedOrigins.has(originUrl.hostname)) return true;
+    // With an allowlist, the Host header is never trusted: a script can send Host and Origin both = evil.example.
+    return allowedOrigins.has(originUrl.origin) || allowedOrigins.has(originUrl.hostname);
   }
   const host = req.headers?.host;
   if (!host) return false;
   return originUrl.host.toLowerCase() === String(host).toLowerCase();
+}
+
+/**
+ * Allowed browser origins: explicit option / ALLOWED_WS_ORIGINS, plus the public URL the host platform
+ * tells us about (Render sets RENDER_EXTERNAL_URL / RENDER_EXTERNAL_HOSTNAME automatically), plus PUBLIC_ORIGIN.
+ */
+export function resolveAllowedOrigins(env = process.env, explicit) {
+  const raw = explicit ?? env.ALLOWED_WS_ORIGINS ?? '';
+  const list = (Array.isArray(raw) ? raw : String(raw).split(',')).map((s) => s.trim()).filter(Boolean);
+  if (explicit === undefined) {
+    for (const v of [env.RENDER_EXTERNAL_URL, env.PUBLIC_ORIGIN]) if (v && String(v).trim()) list.push(String(v).trim().replace(/\/+$/, ''));
+    if (env.RENDER_EXTERNAL_HOSTNAME) list.push(`https://${String(env.RENDER_EXTERNAL_HOSTNAME).trim()}`);
+  }
+  return new Set(list);
 }
 
 /** Accepts only a plain object with a known `type`; coerces the fields the gateway reads to safe types. */
@@ -75,12 +90,10 @@ export function attachStreamGateway(httpServer, options = {}) {
           ? false
           : env.NODE_ENV !== 'production';
 
-  const rawAllowed = options.allowedOrigins ?? env.ALLOWED_WS_ORIGINS ?? '';
-  const allowedOrigins = new Set(
-    (Array.isArray(rawAllowed) ? rawAllowed : String(rawAllowed).split(','))
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+  const allowedOrigins = resolveAllowedOrigins(env, options.allowedOrigins);
+  if (requireOrigin && allowedOrigins.size === 0) {
+    console.warn('[security] No ALLOWED_WS_ORIGINS / RENDER_EXTERNAL_URL / PUBLIC_ORIGIN set: falling back to Origin == Host, which a script can spoof.');
+  }
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const ipCounts = new Map();
@@ -114,7 +127,15 @@ export function attachStreamGateway(httpServer, options = {}) {
   heartbeat.unref?.();
 
   const upgradeHandler = (req, socket, head) => {
-    const url = new URL(req.url || '/', 'http://localhost');
+    socket.on('error', () => undefined); // a client resetting mid-handshake must not become an unhandled error
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      // "GET http://[bad" used to throw here synchronously and kill the process.
+      rejectUpgrade(socket, '400 Bad Request');
+      return;
+    }
     if (url.pathname !== path) {
       // Nobody else serves WebSocket upgrades here: refuse instead of leaving the socket hanging open.
       if (httpServer.listenerCount('upgrade') <= 1) rejectUpgrade(socket, '404 Not Found');

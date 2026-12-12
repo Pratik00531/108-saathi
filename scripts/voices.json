@@ -56,6 +56,12 @@
       "id": "TX3LPaxmHKxFdv7VOQHJ",
       "owner": "",
       "name": "Liam (brother, handoff correction)"
+    },
+    "second-caller-same-incident": {
+      "role": "Passer-by, early 30s, out of breath, Hinglish",
+      "id": "cjVigY5qzO86Huf0OWal",
+      "owner": "",
+      "name": "Eric (passer-by, second caller)"
     }
   },
   "note": "Free plan: ElevenLabs default (premade) voices only. Library voices need a paid plan."

@@ -1,6 +1,4 @@
 import {
-  AREAS,
-  AREA_ALIASES,
   HEDGE_RE,
   LANDMARK_RE,
   MEDICAL_FALSE_FRIEND_GUARD,
@@ -14,7 +12,7 @@ import {
   NOW_RE,
   HEAVY_BLEED_ACROSS_RE,
 } from './lexicon';
-import { levenshtein, matchContextualLocations } from './vocabulary';
+import { collapseParentCities, levenshtein, matchContextualLocations } from './vocabulary';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type Lang, type Speaker, type TranscriptLine } from './types';
 
 export { levenshtein };
@@ -83,31 +81,42 @@ function snippetAround(text: string, start: number, end: number): string {
 
 const AREA_STOP = new Set(['mein', 'main', 'me', 'in', 'hum', 'hu', 'hoon', 'sorry', 'actually', 'માં', 'में', 'मे']);
 
-export function matchAreas(text: string): string[] {
+/** No real caller utterance is longer than this; longer input is cut so one line can never freeze the UI. */
+export const MAX_LINE_CHARS = 1200;
+
+export function matchAreas(rawText: string): string[] {
+  const text = rawText.length > MAX_LINE_CHARS ? rawText.slice(0, MAX_LINE_CHARS) : rawText;
   const ctx = matchContextualLocations(text);
-  const found = new Set<string>([...ctx.areas, ...ctx.hospitals]);
-  for (const [alias, area] of Object.entries(AREA_ALIASES)) if (text.toLowerCase().includes(alias)) found.add(area);
-  const words = text.toLowerCase().match(/[a-z]{4,}/g) || [];
-  for (const w of words) {
-    for (const area of AREAS) {
-      const a = area.toLowerCase();
-      const maxDist = a.length >= 8 ? 2 : a.length >= 6 ? 1 : 0;
-      if (w === a || (w.length >= 6 && levenshtein(w, a) <= maxDist)) found.add(area);
-    }
-  }
-  return [...found];
+  return collapseParentCities([...new Set([...ctx.areas, ...ctx.hospitals])]);
 }
+
+const LANDMARK_NOISE = new Set(['bhaiya', 'bhai', 'sir', 'madam', 'didi', 'ji', 'arre', 'please', 'jaldi', 'hello', 'haan', 'ha', 'truck', 'bike', 'car', 'bus', 'auto']);
 
 export function extractLandmarks(text: string): string[] {
   const out: string[] = [];
   for (const chunk of text.split(/[,.…!?]/)) {
     LANDMARK_RE.lastIndex = 0;
     if (!LANDMARK_RE.test(chunk)) continue;
-    const words = chunk
-      .trim()
-      .split(/\s+/)
-      .filter((w) => matchAreas(w).length === 0 && !AREA_STOP.has(w.toLowerCase()) && !/છીએ|છે|hain|hai$/i.test(w));
-    if (words.length) out.push(words.slice(0, 8).join(' '));
+    // Keep a short window around the landmark word ("GIDC gate number do ke saamne"), not the whole clause
+    // ("Bhaiya GIDC gate ... truck ne bike walon ko"): callers wrap landmarks in greetings and the story.
+    const all = chunk.trim().split(/\s+/);
+    const hits = [...chunk.matchAll(new RegExp(LANDMARK_RE.source, 'gi'))];
+    let from = 0;
+    let to = all.length;
+    if (hits.length) {
+      const wordAt = (i: number) => chunk.slice(0, i).trim().split(/\s+/).filter(Boolean).length;
+      const first = hits[0];
+      const last = hits[hits.length - 1];
+      from = Math.max(0, wordAt(first.index!) - 3);
+      to = Math.min(all.length, wordAt(last.index!) + last[0].trim().split(/\s+/).length + 4);
+    }
+    const words = all
+      .slice(from, to)
+      .filter((w) => matchAreas(w).length === 0 && !AREA_STOP.has(w.toLowerCase()) && !LANDMARK_NOISE.has(w.toLowerCase()) && !/છીએ|છે|hain|hai$/i.test(w));
+    // Trailing story words after the landmark phrase ("... ke saamne truck ne") are dropped at the first verb-ish word.
+    const stop = words.findIndex((w, i) => i > 0 && /^(ne|ko|wala|walon|walo|maar|maara|gira|gir|pada|pade|padi|hua|ho)$/i.test(w));
+    const kept = stop > 0 ? words.slice(0, stop) : words;
+    if (kept.length) out.push(kept.slice(0, 8).join(' '));
   }
   return out;
 }
@@ -303,7 +312,7 @@ export function summedPatientCount(text: string): number | null {
 export function extractLine(line: TranscriptLine): Extraction[] {
   const out = extractLineInner(line);
   if (line.speaker !== 'caller' || isUnclear(line)) return out;
-  const total = summedPatientCount(normalise(line.text));
+  const total = summedPatientCount(normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS)));
   if (total === null) return out;
   const prev = out.find((e) => e.field === 'patients');
   const summed: Extraction = { ...(prev ?? out[0] ?? ({} as Extraction)), field: 'patients', value: String(total), certainty: 'heard' };
@@ -313,7 +322,7 @@ export function extractLine(line: TranscriptLine): Extraction[] {
 
 function extractLineInner(line: TranscriptLine): Extraction[] {
   if (line.speaker !== 'caller' || isUnclear(line)) return [];
-  const text = dropNonCurrentClauses(normalise(line.text));
+  const text = dropNonCurrentClauses(normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS)));
   if (!text.trim()) return [];
   const patientDetail = extractPatientMeta(text);
 

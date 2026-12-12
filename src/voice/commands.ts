@@ -33,6 +33,16 @@ const FIELD_WORDS: [FieldKey, RegExp][] = [
   ['callback', /number|phone|નંબર/i],
 ];
 
+/** Cards a dispatcher may name out loud. */
+const NAMED_CARDS: [RegExp, string][] = [
+  [/\bcpr\b|saans\s*card|breathing\s*card/, 'not-breathing-cpr'],
+  [/chok|gala|gale/, 'choking'],
+  [/bleed|khoon|blood/, 'severe-bleeding'],
+  [/recovery|unconscious|behosh/, 'unconscious-breathing'],
+  [/labour|labor|delivery/, 'labour'],
+  [/burn|jal/, 'burns'],
+];
+
 const YES = /\b(haan|han|ha|yes|hai|chal rahi|le rahe)\b|હા\b|હા$|हाँ|हां/i;
 const NO = /\b(nahi|nahin|nai|no|not|band|nathi|stopped)\b|નથી|ના$|नहीं|नही|बंद/i;
 const HEAVY = /\b(bahut|zyada|jyada|heavy)\b|બહુ|ખૂબ/i;
@@ -54,12 +64,18 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
   if (!text) return { action: null, feedback: '' };
 
   // --- protocol card commands ---
-  if (/card|protocol|કાર્ડ/.test(text)) {
+  // "Confirm CPR", "start CPR", "read the bleeding card": naming the first aid works like saying "card".
+  if (/card|protocol|first\s*aid|\bcpr\b|કાર્ડ/.test(text)) {
     if (WRONG.test(text) || /reject|nahi chahiye/.test(text)) {
       const id = ctx.activeProtocolId ?? ctx.suggestedProtocolId;
       return id ? { action: { type: 'REJECT_PROTOCOL', id }, feedback: `${cardName(id)} card removed.` } : { action: null, feedback: 'There is no card to remove.' };
     }
     if (/padho|read|confirm|chalu|start|badlo|switch|change|વાંચ|બદલ/.test(text)) {
+      // Safety: if the dispatcher NAMES a card ("confirm CPR"), never open a different one.
+      const named = NAMED_CARDS.find(([re]) => re.test(text))?.[1];
+      if (named && named !== ctx.suggestedProtocolId && named !== ctx.activeProtocolId) {
+        return { action: null, feedback: `${cardName(named)} does not match the confirmed facts yet. Confirm the facts first.` };
+      }
       return ctx.suggestedProtocolId
         ? { action: { type: 'CONFIRM_PROTOCOL', id: ctx.suggestedProtocolId }, feedback: `${cardName(ctx.suggestedProtocolId)} card ready. Read it to the caller.` }
         : { action: null, feedback: 'No card fits yet. Confirm the facts first.' };
@@ -72,7 +88,7 @@ export function parseCommand(raw: string, ctx: CommandContext): CommandResult {
   }
 
   // --- urgency override ---
-  if (/urgency|priority|ખતર/.test(text)) {
+  if (/urgency|priority|ખતર|^(mark|set|make)\s|^(critical|serious|stable)$/.test(text)) {
     const level: Urgency | null = /critical|serious|stable/.test(text)
       ? (text.match(/critical|serious|stable/)![0].toUpperCase() as Urgency)
       : null;

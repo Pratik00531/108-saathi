@@ -41,7 +41,7 @@ Target: **2:45–2:55**. Record at 1920×1080, Chrome, browser zoom 100%.
 
 ## 2:30–2:50 · Proof and close
 - Open **Record of this call**: dispatch, correction, approval and crew acknowledgement are all there with times.
-- **Say:** "Every fact and action is timestamped. 403 automated tests check the safety rules, including 123 real voice recordings in clean, phone and heavy-noise audio. Our numbers are split honestly: simulated, recorded audio, and live calls, which we haven't run yet — it's not production-ready, and the first-aid cards still need clinical sign-off. It starts with one Docker command. 108 Saathi: the call taker decides; Saathi makes sure nothing they hear is lost."
+- **Say:** "Every fact and action is timestamped. 494 automated tests check the safety rules, including 123 real voice recordings in clean, phone and heavy-noise audio. Our numbers are split honestly: simulated, recorded audio, and live calls, which we haven't run yet — it's not production-ready, and the first-aid cards still need clinical sign-off. It starts with one Docker command. 108 Saathi: the call taker decides; Saathi makes sure nothing they hear is lost."
 
 ---
 

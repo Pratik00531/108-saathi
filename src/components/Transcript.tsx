@@ -13,9 +13,13 @@ export interface LiveSpeech {
 const fmt = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function Transcript({ lines, live, onPlayDemo, demoTitle }: { lines: TranscriptLine[]; live: LiveSpeech | null; onPlayDemo: () => void; demoTitle: string }) {
-  const end = useRef<HTMLDivElement>(null);
+  // Scroll the list itself (not the page) so the newest words are always visible.
+  const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const el = list.current;
+    if (!el) return;
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    else el.scrollTop = el.scrollHeight;
   }, [lines.length, live?.text, live?.phase]);
 
   return (
@@ -32,7 +36,7 @@ export function Transcript({ lines, live, onPlayDemo, demoTitle }: { lines: Tran
           <p className="fine">{demoTitle}</p>
         </div>
       )}
-      <ol className="lines">
+      <ol className="lines" ref={list}>
         {lines.map((l) => {
           const unclear = isUnclear(l);
           return (
@@ -64,7 +68,6 @@ export function Transcript({ lines, live, onPlayDemo, demoTitle }: { lines: Tran
           </li>
         )}
       </ol>
-      <div ref={end} />
     </section>
   );
 }

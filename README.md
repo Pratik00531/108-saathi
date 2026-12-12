@@ -18,7 +18,7 @@ Open **http://localhost:3000**. No `.env` or API key is needed to start and run 
 
 - **Local dev:** `npm install && npm run dev` (Vite on `:3000` + API/WebSocket server on `:3001`)
 - **Production build & start:** `npm run build && npm start`
-- **Automated tests:** `npm test` (**403 passing tests** across 16 files, incl. a 74-case off-script stress corpus and 123 real ElevenLabs voice round-trip transcripts — see docs/07-stress-test.md)
+- **Automated tests:** `npm test` (**508 passing tests** across 18 files, incl. a 74-case off-script stress corpus and 123 real ElevenLabs voice round-trip transcripts — see docs/07-stress-test.md)
 - **Separated benchmarks (simulated vs real audio):** `npm run audit:benchmark` (writes [`docs/audit-results.json`](docs/audit-results.json))
 - **Location & crew handoff eval (4 synthetic cases):** `npm run eval:handoff` (writes [`docs/handoff-eval-results.json`](docs/handoff-eval-results.json))
 

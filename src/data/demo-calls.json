@@ -497,5 +497,63 @@
         "speak": "समझ गई, गाड़ी को नया लोकेशन भेज रही हूँ।"
       }
     ]
+  },
+  {
+    "id": "second-caller-same-incident",
+    "title": "Hinglish – a second caller, same accident (play after the map & crew call)",
+    "description": "Another caller reports the Vatva GIDC accident without naming the area. Saathi recalls the landmark confirmed on the earlier call and asks whether it is the same incident before a second ambulance is sent blindly. Play the 'caller elsewhere' call first and approve its correction.",
+    "caller": "passer-by, out of breath, traffic behind",
+    "noise": 0.03,
+    "lines": [
+      {
+        "t": 0,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "108, aapki kya emergency hai?",
+        "speak": "एक सौ आठ, आपकी क्या इमरजेंसी है?"
+      },
+      {
+        "t": 3,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Bhaiya GIDC gate number do ke saamne truck ne bike walon ko maar diya, log road pe pade hain",
+        "speak": "[panicked, out of breath] भैया, जीआईडीसी गेट नंबर दो के सामने ट्रक ने बाइक वालों को मार दिया! लोग रोड पे पड़े हैं!"
+      },
+      {
+        "t": 10,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Wahan ambulance pehle se ja rahi hai. Kitne log ghayal hain, koi naya?",
+        "speak": "वहाँ एम्बुलेंस पहले से जा रही है। कितने लोग घायल हैं, कोई नया?",
+        "command": "same incident"
+      },
+      {
+        "t": 15,
+        "speaker": "caller",
+        "lang": "mix",
+        "confidence": 0.9,
+        "text": "Teen log hain. Ek ka sar phat gaya hai, bahut khoon nikal raha hai",
+        "speak": "[shaky] तीन लोग हैं। एक का सर फट गया है, बहुत खून निकल रहा है।"
+      },
+      {
+        "t": 21,
+        "speaker": "dispatcher",
+        "lang": "hi",
+        "confidence": 1,
+        "text": "Jagah Vatva GIDC gate do hi hai na?",
+        "speak": "जगह वटवा जीआईडीसी गेट दो ही है ना?"
+      },
+      {
+        "t": 24,
+        "speaker": "caller",
+        "lang": "hi",
+        "confidence": 0.9,
+        "text": "Haan haan, wahi, Vatva",
+        "speak": "हाँ हाँ, वही, वटवा।"
+      }
+    ]
   }
 ]

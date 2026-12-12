@@ -406,8 +406,8 @@ function applyExtractions(
     if (correction) corrections = [...corrections, correction];
 
     if (ex.landmark) {
-      const lmParts = new Set([...(landmark.value ? landmark.value.split(' · ') : []), ...ex.landmark.split(' · ')]);
-      const nextLandmarkVal = ex.replaceLocation ? ex.landmark : [...lmParts].join(' · ');
+      const lmParts = mergeLandmarkParts([...(landmark.value ? landmark.value.split(' · ') : []), ...ex.landmark.split(' · ')]);
+      const nextLandmarkVal = ex.replaceLocation ? ex.landmark : lmParts.join(' · ');
       landmark = {
         ...landmark,
         value: landmark.confirmedByDispatcher ? landmark.value : nextLandmarkVal,
@@ -454,6 +454,13 @@ function applyExtractions(
   }
 
   return { fields, landmark, patientDetails, symptoms, corrections, audit };
+}
+
+/** Interim speech adds "petrol pump ke", the final line "petrol pump ke peeche": keep only the fuller part. */
+export function mergeLandmarkParts(parts: string[]): string[] {
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+  const uniq = [...new Map(parts.filter((x) => x.trim()).map((x) => [norm(x), x.trim()])).values()];
+  return uniq.filter((x) => !uniq.some((y) => y !== x && norm(y).length > norm(x).length && norm(y).includes(norm(x))));
 }
 
 export function caseReducer(state: CaseState, action: CaseAction): CaseState {

@@ -10,9 +10,9 @@
  */
 import type { TranscriptLine } from './types';
 import { extractLandmarks, isUnclear, matchAreas } from './extractor';
-import { matchContextualLocations } from './vocabulary';
+import { collapseParentCities, matchContextualLocations } from './vocabulary';
 import { HEDGE_RE, SELF_CORRECTION_RE, UNCERTAINTY_RETRACTION_RE } from './lexicon';
-import { geoFor } from '../data/areaGeo';
+import { geoFor, matchIndiaPlaces, parentCityOf } from '../data/areaGeo';
 
 export type LocationRole = 'caller' | 'incident' | 'unassigned';
 export type LocationPrecision = 'area' | 'area+landmark' | 'ambiguous';
@@ -58,9 +58,13 @@ function splitClauses(text: string): string[] {
     .filter(Boolean);
 }
 
+function matchMapAreas(clause: string): string[] {
+  return collapseParentCities([...new Set([...matchAreas(clause), ...matchIndiaPlaces(clause)])]);
+}
+
 function negatedAreas(clause: string): Set<string> {
   const out = new Set<string>();
-  for (const m of clause.matchAll(NEGATED_AREA)) for (const a of matchAreas(m[1])) out.add(a);
+  for (const m of clause.matchAll(NEGATED_AREA)) for (const a of matchMapAreas(m[1])) out.add(a);
   return out;
 }
 
@@ -112,12 +116,24 @@ export function deriveLocations(lines: TranscriptLine[], opts: LocationOptions =
     const unclear = isUnclear(line);
       for (const clause of splitClauses(line.text)) {
       const neg = negatedAreas(clause);
-      const areas = matchAreas(clause).filter((a) => !neg.has(a));
+      const areas = collapseParentCities(matchMapAreas(clause).filter((a) => !neg.has(a)));
       const landmarks = extractLandmarks(clause);
       if (!areas.length && !landmarks.length) continue;
 
       let role = roleOf(clause, line.text);
       if (role === 'unassigned' && pendingRole) role = pendingRole;
+
+      // Same utterance: a follow-up parent city ("Koramangala, Bengaluru") confirms city context; never overwrite the specific locality.
+      const prevSameLine = !unclear
+        ? [...history].reverse().find((h) => h.lineId === line.id && h.role === role && !h.supersededBy)
+        : undefined;
+      if (prevSameLine && areas.length === 1 && prevSameLine.areas.some((a) => parentCityOf(a) === areas[0])) {
+        if (landmarks.length && !prevSameLine.landmark) {
+          prevSameLine.landmark = landmarks.join(' · ');
+          prevSameLine.precision = prevSameLine.reasons.length ? 'ambiguous' : 'area+landmark';
+        }
+        continue;
+      }
 
       const reasons: string[] = [];
       const ctx = matchContextualLocations(clause);
