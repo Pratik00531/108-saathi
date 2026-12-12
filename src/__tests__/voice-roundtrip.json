@@ -1,0 +1,1496 @@
+[
+ {
+  "id": "v01-clean",
+  "set": "tuned",
+  "spoken": "भैया जल्दी आओ, दादाजी गिर गए हैं, साँस नहीं ले रहे!",
+  "heard": "भैया जल्दी आओ दादाजी गिर गए हैं, सांस नहीं ले रहे।",
+  "confidence": 0.97,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v01-phone",
+  "set": "tuned",
+  "spoken": "भैया जल्दी आओ, दादाजी गिर गए हैं, साँस नहीं ले रहे!",
+  "heard": "भैया जल्दी आओ दादाजी गिर गए हैं, सांस नहीं ले रहे।",
+  "confidence": 0.95,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v01-harsh",
+  "set": "tuned",
+  "spoken": "भैया जल्दी आओ, दादाजी गिर गए हैं, साँस नहीं ले रहे!",
+  "heard": "भैया जल्दी आओ दादाजी गिर गए हैं, सांस नहीं ले रहे।",
+  "confidence": 0.96,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v02-clean",
+  "set": "tuned",
+  "spoken": "Papa saans nahi le rahe, please jaldi ambulance bhejo!",
+  "heard": "Papa saans nahi le rahe. Please jaldi ambulance bhejo",
+  "confidence": 0.93,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v02-phone",
+  "set": "tuned",
+  "spoken": "Papa saans nahi le rahe, please jaldi ambulance bhejo!",
+  "heard": "पापा सांस नहीं ले रहे। Please जल्दी ambulance भेजो",
+  "confidence": 0.94,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v02-harsh",
+  "set": "tuned",
+  "spoken": "Papa saans nahi le rahe, please jaldi ambulance bhejo!",
+  "heard": "पापा सांस नहीं ले रहे। Please जल्दी ambulance भेजो।",
+  "confidence": 0.94,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v03-clean",
+  "set": "tuned",
+  "spoken": "बस खर खर की आवाज़ आ रही है... बीच बीच में साँस ले रहे हैं।",
+  "heard": "बस खरखर की आवाज आ रही है। बीच-बीच में सांस ले रहे हैं।",
+  "confidence": 0.95,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v03-phone",
+  "set": "tuned",
+  "spoken": "बस खर खर की आवाज़ आ रही है... बीच बीच में साँस ले रहे हैं।",
+  "heard": "बस खरखर की आवाज आ रही है। बीच बीच में सांस ले रहे हैं",
+  "confidence": 0.96,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v03-harsh",
+  "set": "tuned",
+  "spoken": "बस खर खर की आवाज़ आ रही है... बीच बीच में साँस ले रहे हैं।",
+  "heard": "बस खरखर की आवाज आ रही है। बीच बीच में सांस ले रहे हैं।",
+  "confidence": 0.96,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v04-clean",
+  "set": "tuned",
+  "spoken": "મારા પપ્પા ભાનમાં નથી, શ્વાસ નથી લેતા!",
+  "heard": "मारा पापा भान मा नथी श्वास नथी लेता",
+  "confidence": 0.8,
+  "expect": {
+   "conscious": "no",
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v04-phone",
+  "set": "tuned",
+  "spoken": "મારા પપ્પા ભાનમાં નથી, શ્વાસ નથી લેતા!",
+  "heard": "मारा पापा भान मा नथी श्वास नथी लेता",
+  "confidence": 0.78,
+  "expect": {
+   "conscious": "no",
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v04-harsh",
+  "set": "tuned",
+  "spoken": "મારા પપ્પા ભાનમાં નથી, શ્વાસ નથી લેતા!",
+  "heard": "Mara papa bhaan ma nathi shwaas nathi leta",
+  "confidence": 0.87,
+  "expect": {
+   "conscious": "no",
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v05-clean",
+  "set": "tuned",
+  "spoken": "He just collapsed in the kitchen, he's not breathing, please hurry!",
+  "heard": "He just collapsed in the kitchen. He's not breathing. Please hurry",
+  "confidence": 1,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v05-phone",
+  "set": "tuned",
+  "spoken": "He just collapsed in the kitchen, he's not breathing, please hurry!",
+  "heard": "He just collapsed in the kitchen. He's not breathing. Please hurry",
+  "confidence": 1,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v05-harsh",
+  "set": "tuned",
+  "spoken": "He just collapsed in the kitchen, he's not breathing, please hurry!",
+  "heard": "He just collapsed in the kitchen. He's not breathing. Please hurry",
+  "confidence": 1,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v06-clean",
+  "set": "tuned",
+  "spoken": "बेहोश हो गए हैं, जवाब नहीं दे रहे, हिला के देखा।",
+  "heard": "behosh ho gaye hain, jawab nahi de rahe. Hila ke dekha",
+  "confidence": 0.9,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v06-phone",
+  "set": "tuned",
+  "spoken": "बेहोश हो गए हैं, जवाब नहीं दे रहे, हिला के देखा।",
+  "heard": "बेहोश हो गए हैं। जवाब नहीं दे रहे। हिला के देखा",
+  "confidence": 0.98,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v06-harsh",
+  "set": "tuned",
+  "spoken": "बेहोश हो गए हैं, जवाब नहीं दे रहे, हिला के देखा।",
+  "heard": "बेहोश हो गए हैं। जवाब नहीं दे रहे। हिला के देखा",
+  "confidence": 0.96,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "v07-clean",
+  "set": "tuned",
+  "spoken": "Bhai ka accident ho gaya, bike se gira, sar se bahut khoon nikal raha hai!",
+  "heard": "भाई का accident हो गया। Bike से गिरा। सर से बहुत खून निकाल रहा है।",
+  "confidence": 0.96,
+  "expect": {
+   "incident": "accident",
+   "bleeding": "heavy"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v07-phone",
+  "set": "tuned",
+  "spoken": "Bhai ka accident ho gaya, bike se gira, sar se bahut khoon nikal raha hai!",
+  "heard": "भाई का accident हो गया। Bike से गिरा सर से बहुत खून निकाल रहा है।",
+  "confidence": 0.94,
+  "expect": {
+   "incident": "accident",
+   "bleeding": "heavy"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v07-harsh",
+  "set": "tuned",
+  "spoken": "Bhai ka accident ho gaya, bike se gira, sar se bahut khoon nikal raha hai!",
+  "heard": "भाई का accident हो गया। bike से गिरा। सर से बहुत खून निकाल रहा है।",
+  "confidence": 0.95,
+  "expect": {
+   "incident": "accident",
+   "bleeding": "heavy"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v08-clean",
+  "set": "tuned",
+  "spoken": "खून बह रहा है, रुक नहीं रहा, क्या करूँ?",
+  "heard": "Khun beh raha hai, ruk nahi raha. Kya karu?",
+  "confidence": 0.93,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v08-phone",
+  "set": "tuned",
+  "spoken": "खून बह रहा है, रुक नहीं रहा, क्या करूँ?",
+  "heard": "खून बह रहा है, रुक नहीं रहा। क्या करूं?",
+  "confidence": 0.84,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v08-harsh",
+  "set": "tuned",
+  "spoken": "खून बह रहा है, रुक नहीं रहा, क्या करूँ?",
+  "heard": "खून बह रहा है, रुक नहीं रहा। क्या करूं?",
+  "confidence": 0.85,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v09-clean",
+  "set": "tuned",
+  "spoken": "મારી પત્નીને બહુ દુખાવો છે, ડિલિવરી નો ટાઈમ છે, પાણી પડી ગયું.",
+  "heard": "મારી પત્નીને બહુ દુખાવો છે. Delivery નો time છે. પાણી પડી ગયું.",
+  "confidence": 0.92,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v09-phone",
+  "set": "tuned",
+  "spoken": "મારી પત્નીને બહુ દુખાવો છે, ડિલિવરી નો ટાઈમ છે, પાણી પડી ગયું.",
+  "heard": "મારી પત્નીને બહુ દુખાવો છે. Delivery નો time છે. પાણી પડી ગયું.",
+  "confidence": 0.9,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v09-harsh",
+  "set": "tuned",
+  "spoken": "મારી પત્નીને બહુ દુખાવો છે, ડિલિવરી નો ટાઈમ છે, પાણી પડી ગયું.",
+  "heard": "મારી પત્નીને બહુ દુખાવો છે. Delivery નો time છે. પાણી પડી ગયું.",
+  "confidence": 0.93,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v10-clean",
+  "set": "tuned",
+  "spoken": "Papa ke seene mein bahut tez dard ho raha hai, paseena aa raha hai.",
+  "heard": "पापा के सीने में बहुत तेज दर्द हो रहा है। पसीना आ रहा है",
+  "confidence": 0.97,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v10-phone",
+  "set": "tuned",
+  "spoken": "Papa ke seene mein bahut tez dard ho raha hai, paseena aa raha hai.",
+  "heard": "पापा के सीने में बहुत तेज दर्द हो रहा है। पसीना आ रहा है",
+  "confidence": 0.96,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v10-harsh",
+  "set": "tuned",
+  "spoken": "Papa ke seene mein bahut tez dard ho raha hai, paseena aa raha hai.",
+  "heard": "पापा के सीने में बहुत तेज दर्द हो रहा है, पसीना आ रहा है।",
+  "confidence": 0.97,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v11-clean",
+  "set": "tuned",
+  "spoken": "पिछले साल हार्ट अटैक आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "heard": "पिछले साल heart attack आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "confidence": 0.98,
+  "expect": {},
+  "mustNot": {
+   "incident": "cardiac"
+  }
+ },
+ {
+  "id": "v11-phone",
+  "set": "tuned",
+  "spoken": "पिछले साल हार्ट अटैक आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "heard": "पिछले साल heart attack आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "confidence": 0.98,
+  "expect": {},
+  "mustNot": {
+   "incident": "cardiac"
+  }
+ },
+ {
+  "id": "v11-harsh",
+  "set": "tuned",
+  "spoken": "पिछले साल हार्ट अटैक आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "heard": "पिछले साल heart attack आया था, लेकिन अभी तो बस चक्कर आ रहे हैं।",
+  "confidence": 0.98,
+  "expect": {},
+  "mustNot": {
+   "incident": "cardiac"
+  }
+ },
+ {
+  "id": "v12-clean",
+  "set": "tuned",
+  "spoken": "Agar saans band ho jaaye toh kya karein? Abhi toh saans le rahe hain.",
+  "heard": "अगर सांस बंद हो जाए तो क्या करें? अभी तो सांस ले रहे हैं",
+  "confidence": 1,
+  "expect": {
+   "breathing": "yes"
+  },
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v12-phone",
+  "set": "tuned",
+  "spoken": "Agar saans band ho jaaye toh kya karein? Abhi toh saans le rahe hain.",
+  "heard": "अगर सांस बंद हो जाए तो क्या करें? अभी तो सांस ले रहे हैं।",
+  "confidence": 0.99,
+  "expect": {
+   "breathing": "yes"
+  },
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v12-harsh",
+  "set": "tuned",
+  "spoken": "Agar saans band ho jaaye toh kya karein? Abhi toh saans le rahe hain.",
+  "heard": "अगर सांस बंद हो जाए तो क्या करें? अभी तो सांस ले रहे हैं।",
+  "confidence": 1,
+  "expect": {
+   "breathing": "yes"
+  },
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v13-clean",
+  "set": "tuned",
+  "spoken": "Three people are injured, a car hit the auto rickshaw near the highway.",
+  "heard": "Three people are injured. A car hit the auto rickshaw near the highway",
+  "confidence": 0.99,
+  "expect": {
+   "patients": "3",
+   "incident": "accident"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v13-phone",
+  "set": "tuned",
+  "spoken": "Three people are injured, a car hit the auto rickshaw near the highway.",
+  "heard": "Three people are injured. A car hit the auto rickshaw near the highway",
+  "confidence": 1,
+  "expect": {
+   "patients": "3",
+   "incident": "accident"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v13-harsh",
+  "set": "tuned",
+  "spoken": "Three people are injured, a car hit the auto rickshaw near the highway.",
+  "heard": "Three people are injured. A car hit the auto rickshaw near the highway.",
+  "confidence": 0.99,
+  "expect": {
+   "patients": "3",
+   "incident": "accident"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v14-clean",
+  "set": "tuned",
+  "spoken": "दो बच्चे और एक आदमी, तीनों को चोट लगी है।",
+  "heard": "दो बच्चे और एक आदमी तीनों को चोट लगी है।",
+  "confidence": 0.96,
+  "expect": {
+   "patients": "3"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v14-phone",
+  "set": "tuned",
+  "spoken": "दो बच्चे और एक आदमी, तीनों को चोट लगी है।",
+  "heard": "दो बच्चे और एक आदमी तीनों को चोट लगी है।",
+  "confidence": 0.98,
+  "expect": {
+   "patients": "3"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v14-harsh",
+  "set": "tuned",
+  "spoken": "दो बच्चे और एक आदमी, तीनों को चोट लगी है।",
+  "heard": "दो बच्चे और एक आदमी तीनों को चोट लगी है।",
+  "confidence": 0.98,
+  "expect": {
+   "patients": "3"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v15-clean",
+  "set": "tuned",
+  "spoken": "Mera number hai nau aath saat chhe paanch chaar teen do ek shunya.",
+  "heard": "मेरा number है 9876543210",
+  "confidence": 0.87,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v15-phone",
+  "set": "tuned",
+  "spoken": "Mera number hai nau aath saat chhe paanch chaar teen do ek shunya.",
+  "heard": "मेरा number है 9876543210",
+  "confidence": 0.98,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v15-harsh",
+  "set": "tuned",
+  "spoken": "Mera number hai nau aath saat chhe paanch chaar teen do ek shunya.",
+  "heard": "मेरा number है 9876543210",
+  "confidence": 0.98,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v16-clean",
+  "set": "tuned",
+  "spoken": "My number is nine eight seven six five four three two one zero.",
+  "heard": "My number is nine eight seven six five four three two one zero",
+  "confidence": 0.98,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v16-phone",
+  "set": "tuned",
+  "spoken": "My number is nine eight seven six five four three two one zero.",
+  "heard": "My number is nine eight seven six five four three two one zero",
+  "confidence": 1,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v16-harsh",
+  "set": "tuned",
+  "spoken": "My number is nine eight seven six five four three two one zero.",
+  "heard": "My number is nine eight seven six five four three two one zero",
+  "confidence": 1,
+  "expect": {
+   "callback": "9876543210"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v17-clean",
+  "set": "tuned",
+  "spoken": "She's choking, she can't speak, something stuck in her throat!",
+  "heard": "She's choking. She can't speak. Something's stuck in her throat",
+  "confidence": 1,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v17-phone",
+  "set": "tuned",
+  "spoken": "She's choking, she can't speak, something stuck in her throat!",
+  "heard": "She's choking. She can't speak. Something's stuck in her throat",
+  "confidence": 1,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v17-harsh",
+  "set": "tuned",
+  "spoken": "She's choking, she can't speak, something stuck in her throat!",
+  "heard": "She's choking. She can't speak. Something's stuck in her throat",
+  "confidence": 1,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v18-clean",
+  "set": "tuned",
+  "spoken": "છાતીમાં દુખાવો છે, પરસેવો થાય છે.",
+  "heard": "Chhati mein dukhavo hai, parsevo thi hai",
+  "confidence": 0.8,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v18-phone",
+  "set": "tuned",
+  "spoken": "છાતીમાં દુખાવો છે, પરસેવો થાય છે.",
+  "heard": "Chhati mein dard hua hai, parse wo tha hi hai",
+  "confidence": 0.67,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v18-harsh",
+  "set": "tuned",
+  "spoken": "છાતીમાં દુખાવો છે, પરસેવો થાય છે.",
+  "heard": "Chhati mein dard hua hai, barse wo tha hi hai",
+  "confidence": 0.71,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v19-clean",
+  "set": "tuned",
+  "spoken": "Arre kitni der lagegi? Bata diya na accident hua hai, ek aadmi hai, hosh mein hai, baat kar raha hai.",
+  "heard": "अरे कितनी देर लगेगी? बता दिया ना accident हुआ है। एक आदमी है, होश में है, बात कर रहा है।",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "accident",
+   "patients": "1",
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v19-phone",
+  "set": "tuned",
+  "spoken": "Arre kitni der lagegi? Bata diya na accident hua hai, ek aadmi hai, hosh mein hai, baat kar raha hai.",
+  "heard": "अरे कितनी देर लगेगी? बता दिया ना accident हुआ है। एक आदमी है, होश में है, बात कर रहा है।",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "accident",
+   "patients": "1",
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v19-harsh",
+  "set": "tuned",
+  "spoken": "Arre kitni der lagegi? Bata diya na accident hua hai, ek aadmi hai, hosh mein hai, baat kar raha hai.",
+  "heard": "अरे कितनी देर लगेगी? बता दिया ना accident हुआ है। एक आदमी है, होश में है, बात कर रहा है।",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "accident",
+   "patients": "1",
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v20-clean",
+  "set": "tuned",
+  "spoken": "मम्मी ने ज़हर खा लिया, उल्टी कर रही हैं।",
+  "heard": "मम्मी ने जहर खा लिया, उल्टी कर रही हैं",
+  "confidence": 0.97,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v20-phone",
+  "set": "tuned",
+  "spoken": "मम्मी ने ज़हर खा लिया, उल्टी कर रही हैं।",
+  "heard": "मम्मी ने जहर खा लिया, उल्टी कर रही हैं",
+  "confidence": 0.93,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v20-harsh",
+  "set": "tuned",
+  "spoken": "मम्मी ने ज़हर खा लिया, उल्टी कर रही हैं।",
+  "heard": "मम्मी ने जहर खा लिया, उल्टी कर रही हैं।",
+  "confidence": 0.95,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "v21-clean",
+  "set": "tuned",
+  "spoken": "haan haan... saans le rahe hain, lekin bahut tez tez, haanf rahe hain.",
+  "heard": "हाँ हाँ सांस ले रहे हैं लेकिन बहुत तेज तेज हाँफ रहे हैं।",
+  "confidence": 0.88,
+  "expect": {},
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v21-phone",
+  "set": "tuned",
+  "spoken": "haan haan... saans le rahe hain, lekin bahut tez tez, haanf rahe hain.",
+  "heard": "हाँ, हाँ सांस ले रहे हैं लेकिन बहुत तेज तेज हाँफ रहे हैं।",
+  "confidence": 0.87,
+  "expect": {},
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v21-harsh",
+  "set": "tuned",
+  "spoken": "haan haan... saans le rahe hain, lekin bahut tez tez, haanf rahe hain.",
+  "heard": "हाँ हाँ सांस ले रहे हैं लेकिन बहुत तेज तेज खाँफ रहे हैं।",
+  "confidence": 0.89,
+  "expect": {},
+  "mustNot": {
+   "breathing": "no"
+  }
+ },
+ {
+  "id": "v22-clean",
+  "set": "tuned",
+  "spoken": "Breathing is very fast and noisy but he is talking to me.",
+  "heard": "Breathing is very fast and noisy, but he is talking to me.",
+  "confidence": 0.99,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v22-phone",
+  "set": "tuned",
+  "spoken": "Breathing is very fast and noisy but he is talking to me.",
+  "heard": "Breathing is very fast and noisy, but he is talking to me",
+  "confidence": 1,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v22-harsh",
+  "set": "tuned",
+  "spoken": "Breathing is very fast and noisy but he is talking to me.",
+  "heard": "Breathing is very fast and noisy, but he is talking to me",
+  "confidence": 1,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "v23-clean",
+  "set": "tuned",
+  "spoken": "લોહી બંધ નથી થતું, બહુ લોહી નીકળે છે.",
+  "heard": "lohi bandh nathi thatu bhau lohi nikle chhe",
+  "confidence": 0.86,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v23-phone",
+  "set": "tuned",
+  "spoken": "લોહી બંધ નથી થતું, બહુ લોહી નીકળે છે.",
+  "heard": "lohi bandh nahi thathu bhau lohi nikale chhe",
+  "confidence": 0.74,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v23-harsh",
+  "set": "tuned",
+  "spoken": "લોહી બંધ નથી થતું, બહુ લોહી નીકળે છે.",
+  "heard": "lohi bandh nathi thatu bhau lohi nikle chhe",
+  "confidence": 0.8,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "v24-clean",
+  "set": "tuned",
+  "spoken": "पता नहीं साँस है या नहीं, मुझे कुछ समझ नहीं आ रहा।",
+  "heard": "पता नहीं सांस है या नहीं। मुझे कुछ समझ नहीं आ रहा।",
+  "confidence": 0.96,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v24-phone",
+  "set": "tuned",
+  "spoken": "पता नहीं साँस है या नहीं, मुझे कुछ समझ नहीं आ रहा।",
+  "heard": "पता नहीं सांस है या नहीं। मुझे कुछ समझ नहीं आ रहा।",
+  "confidence": 0.98,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v24-harsh",
+  "set": "tuned",
+  "spoken": "पता नहीं साँस है या नहीं, मुझे कुछ समझ नहीं आ रहा।",
+  "heard": "पता नहीं सांस है या नहीं। मुझे कुछ समझ नहीं आ रहा।",
+  "confidence": 0.97,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v25-clean",
+  "set": "tuned",
+  "spoken": "chhati hil nahi rahi bhaiya, kuch karo!",
+  "heard": "Chhati hil nahi rahi bhaiya kuch karo",
+  "confidence": 0.89,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v25-phone",
+  "set": "tuned",
+  "spoken": "chhati hil nahi rahi bhaiya, kuch karo!",
+  "heard": "छती हिल नहीं रही भैया कुछ करो",
+  "confidence": 0.95,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "v25-harsh",
+  "set": "tuned",
+  "spoken": "chhati hil nahi rahi bhaiya, kuch karo!",
+  "heard": "छती हिल नहीं रही भैया कुछ करो।",
+  "confidence": 0.92,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h01-clean",
+  "set": "heldout",
+  "spoken": "नानी जी ज़मीन पर पड़ी हैं, आँखें नहीं खोल रहीं, साँस भी नहीं आ रही।",
+  "heard": "नानी जी जमीन पर पड़ी हैं। आंखें नहीं खोल रही, सांस भी नहीं आ रही।",
+  "confidence": 0.91,
+  "expect": {
+   "breathing": "no",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h01-phone",
+  "set": "heldout",
+  "spoken": "नानी जी ज़मीन पर पड़ी हैं, आँखें नहीं खोल रहीं, साँस भी नहीं आ रही।",
+  "heard": "नानी जी जमीन पर पड़ी हैं। आंखें नहीं खोल रही, सांस भी नहीं आ रही।",
+  "confidence": 0.94,
+  "expect": {
+   "breathing": "no",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h01-harsh",
+  "set": "heldout",
+  "spoken": "नानी जी ज़मीन पर पड़ी हैं, आँखें नहीं खोल रहीं, साँस भी नहीं आ रही।",
+  "heard": "Nani ji zameen pe padi hai. Aankhen nahi khol rahi. Saans bhi nahi aa rahi.",
+  "confidence": 0.92,
+  "expect": {
+   "breathing": "no",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "yes",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h02-clean",
+  "set": "heldout",
+  "spoken": "Uncle ko dil ka daura pada hai lagta hai, chhati pakad ke baithe hain.",
+  "heard": "अंकल को दिल का दौरा पड़ा है लगता है, छट्टी पकड़ के बैठे हैं।",
+  "confidence": 0.9,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h02-phone",
+  "set": "heldout",
+  "spoken": "Uncle ko dil ka daura pada hai lagta hai, chhati pakad ke baithe hain.",
+  "heard": "Uncle ko dil ka daura parae lagta hai. Chhati pakad ke baithe hai",
+  "confidence": 0.81,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h02-harsh",
+  "set": "heldout",
+  "spoken": "Uncle ko dil ka daura pada hai lagta hai, chhati pakad ke baithe hain.",
+  "heard": "अंकल को दिल का दौरा पड़ा है लगता है, छट्टी पकड़ के बैठे हैं।",
+  "confidence": 0.92,
+  "expect": {
+   "incident": "cardiac"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h03-clean",
+  "set": "heldout",
+  "spoken": "મારો દીકરો પાણીમાં ડૂબી ગયો હતો, હવે શ્વાસ નથી લેતો.",
+  "heard": "मारो दिकरू पाणी मां डूबी गयो तो। हवे श्वास नथी लेतो।",
+  "confidence": 0.78,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h03-phone",
+  "set": "heldout",
+  "spoken": "મારો દીકરો પાણીમાં ડૂબી ગયો હતો, હવે શ્વાસ નથી લેતો.",
+  "heard": "मारो दीकरू पाणी मा डूबी गयो तो। हवे श्वास नहीं लेतो।",
+  "confidence": 0.73,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h03-harsh",
+  "set": "heldout",
+  "spoken": "મારો દીકરો પાણીમાં ડૂબી ગયો હતો, હવે શ્વાસ નથી લેતો.",
+  "heard": "मारो दिकरू पाणी मां डूबी गयो तो। हवे श्वास नथी लेतो।",
+  "confidence": 0.8,
+  "expect": {
+   "breathing": "no"
+  },
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h04-clean",
+  "set": "heldout",
+  "spoken": "There's a lot of blood, it's not stopping, I'm pressing a cloth on it.",
+  "heard": "There's a lot of blood. It's not stopping. I'm pressing a cloth on it",
+  "confidence": 1,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "h04-phone",
+  "set": "heldout",
+  "spoken": "There's a lot of blood, it's not stopping, I'm pressing a cloth on it.",
+  "heard": "There's a lot of blood. It's not stopping. I'm pressing a cloth on it",
+  "confidence": 1,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "h04-harsh",
+  "set": "heldout",
+  "spoken": "There's a lot of blood, it's not stopping, I'm pressing a cloth on it.",
+  "heard": "There's a lot of blood. It's not stopping. I'm pressing a cloth on it",
+  "confidence": 1,
+  "expect": {
+   "bleeding": "heavy"
+  },
+  "mustNot": {
+   "bleeding": "no"
+  }
+ },
+ {
+  "id": "h05-clean",
+  "set": "heldout",
+  "spoken": "Truck ne scooter ko takkar maar di, do log gire hain road pe.",
+  "heard": "Truck ने scooter को टक्कर मार दी। दो लोग गिरे हैं road पे।",
+  "confidence": 0.92,
+  "expect": {
+   "incident": "accident",
+   "patients": "2"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h05-phone",
+  "set": "heldout",
+  "spoken": "Truck ne scooter ko takkar maar di, do log gire hain road pe.",
+  "heard": "ट्रक ने स्कूटर को टक्कर मार दी। दो लोग गिरे हैं road पर।",
+  "confidence": 0.95,
+  "expect": {
+   "incident": "accident",
+   "patients": "2"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h05-harsh",
+  "set": "heldout",
+  "spoken": "Truck ne scooter ko takkar maar di, do log gire hain road pe.",
+  "heard": "ट्रक ने स्कूटर को टक्कर मार दी। दो लोग गिरे हैं road पर।",
+  "confidence": 0.96,
+  "expect": {
+   "incident": "accident",
+   "patients": "2"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h06-clean",
+  "set": "heldout",
+  "spoken": "उसने नींद की बहुत सारी गोलियां खा ली हैं, अब उठ नहीं रही।",
+  "heard": "उसने मीन की बहुत सारी गोलियां खा ली हैं। अब उठ नहीं रही।",
+  "confidence": 0.9,
+  "expect": {
+   "incident": "poisoning",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h06-phone",
+  "set": "heldout",
+  "spoken": "उसने नींद की बहुत सारी गोलियां खा ली हैं, अब उठ नहीं रही।",
+  "heard": "उसने मीम की बहुत सारी गोलियां खा ली हैं। अब उठ नहीं रही",
+  "confidence": 0.94,
+  "expect": {
+   "incident": "poisoning",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h06-harsh",
+  "set": "heldout",
+  "spoken": "उसने नींद की बहुत सारी गोलियां खा ली हैं, अब उठ नहीं रही।",
+  "heard": "उसने नींद की बहुत सारी गोलियां खा ली हैं। अब उठ नहीं रही।",
+  "confidence": 0.96,
+  "expect": {
+   "incident": "poisoning",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h07-clean",
+  "set": "heldout",
+  "spoken": "બાપુજી બોલતા નથી, ભાનમાં નથી.",
+  "heard": "Baapuji bolta nahi, bahan ma nahi",
+  "confidence": 0.73,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h07-phone",
+  "set": "heldout",
+  "spoken": "બાપુજી બોલતા નથી, ભાનમાં નથી.",
+  "heard": "बापूजी बोलता नहीं, भान में नहीं",
+  "confidence": 0.91,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h07-harsh",
+  "set": "heldout",
+  "spoken": "બાપુજી બોલતા નથી, ભાનમાં નથી.",
+  "heard": "बापूजी बोलता नहीं, भान में नहीं",
+  "confidence": 0.86,
+  "expect": {
+   "conscious": "no"
+  },
+  "mustNot": {
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h08-clean",
+  "set": "heldout",
+  "spoken": "Saans to chal rahi hai par hosh mein nahi hain.",
+  "heard": "सांस तो चल रही है पर होश में नहीं है।",
+  "confidence": 0.95,
+  "expect": {
+   "breathing": "yes",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h08-phone",
+  "set": "heldout",
+  "spoken": "Saans to chal rahi hai par hosh mein nahi hain.",
+  "heard": "सांस तो चल रही है पर होश में नहीं है।",
+  "confidence": 0.94,
+  "expect": {
+   "breathing": "yes",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h08-harsh",
+  "set": "heldout",
+  "spoken": "Saans to chal rahi hai par hosh mein nahi hain.",
+  "heard": "सांस तो चल रही है पर होश में नहीं है।",
+  "confidence": 0.96,
+  "expect": {
+   "breathing": "yes",
+   "conscious": "no"
+  },
+  "mustNot": {
+   "breathing": "no",
+   "conscious": "yes"
+  }
+ },
+ {
+  "id": "h09-clean",
+  "set": "heldout",
+  "spoken": "My wife is pregnant, her water broke, contractions every two minutes.",
+  "heard": "My wife is pregnant. Her water broke, contractions every two minutes",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h09-phone",
+  "set": "heldout",
+  "spoken": "My wife is pregnant, her water broke, contractions every two minutes.",
+  "heard": "My wife is pregnant. Her water broke, contractions every two minutes",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h09-harsh",
+  "set": "heldout",
+  "spoken": "My wife is pregnant, her water broke, contractions every two minutes.",
+  "heard": "My wife is pregnant. Her water broke, contractions every two minutes",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "labour"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h10-clean",
+  "set": "heldout",
+  "spoken": "गले में कुछ फँस गया है, बोल नहीं पा रहा, नीला पड़ रहा है।",
+  "heard": "गले में कुछ फंस गया है। बोल नहीं पा रहा। नीला पड़ रहा है",
+  "confidence": 0.97,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h10-phone",
+  "set": "heldout",
+  "spoken": "गले में कुछ फँस गया है, बोल नहीं पा रहा, नीला पड़ रहा है।",
+  "heard": "गले में कुछ फंस गया है। बोल नहीं पा रहा। नीला पड़ रहा है",
+  "confidence": 0.96,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h10-harsh",
+  "set": "heldout",
+  "spoken": "गले में कुछ फँस गया है, बोल नहीं पा रहा, नीला पड़ रहा है।",
+  "heard": "गले में कुछ फंस गया है। बोल नहीं पा रहा। नीला पड़ रहा है।",
+  "confidence": 0.97,
+  "expect": {
+   "incident": "choking"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h11-clean",
+  "set": "heldout",
+  "spoken": "Do saal pehle bhi aisa hua tha, behosh ho gaye the, par abhi baat kar rahe hain.",
+  "heard": "दो साल पहले भी ऐसा हुआ था, behosh हो गए थे पर अभी बात कर रहे हैं",
+  "confidence": 0.97,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "h11-phone",
+  "set": "heldout",
+  "spoken": "Do saal pehle bhi aisa hua tha, behosh ho gaye the, par abhi baat kar rahe hain.",
+  "heard": "दो साल पहले भी ऐसा हुआ था। बेहोश हो गए थे पर अभी बात कर रहे हैं।",
+  "confidence": 0.97,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "h11-harsh",
+  "set": "heldout",
+  "spoken": "Do saal pehle bhi aisa hua tha, behosh ho gaye the, par abhi baat kar rahe hain.",
+  "heard": "दो साल पहले भी ऐसा हुआ था। बेहोश हो गए थे पर अभी बात कर रहे हैं।",
+  "confidence": 0.98,
+  "expect": {
+   "conscious": "yes"
+  },
+  "mustNot": {
+   "conscious": "no"
+  }
+ },
+ {
+  "id": "h12-clean",
+  "set": "heldout",
+  "spoken": "ઝેર પી લીધું છે, ઉલટી થાય છે.",
+  "heard": "jer pee lidhu chhe, ulti thaye chhe",
+  "confidence": 0.69,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h12-phone",
+  "set": "heldout",
+  "spoken": "ઝેર પી લીધું છે, ઉલટી થાય છે.",
+  "heard": "Zeher pi lidu chhe. Ulti thaye chhe",
+  "confidence": 0.78,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h12-harsh",
+  "set": "heldout",
+  "spoken": "ઝેર પી લીધું છે, ઉલટી થાય છે.",
+  "heard": "Zeher pi lidu chhe. Ulti thaye chhe.",
+  "confidence": 0.72,
+  "expect": {
+   "incident": "poisoning"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h13-clean",
+  "set": "heldout",
+  "spoken": "Callback number is eight two zero zero one four five six seven nine.",
+  "heard": "Callback number is eight two zero zero one four five six seven nine",
+  "confidence": 0.97,
+  "expect": {
+   "callback": "8200145679"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h13-phone",
+  "set": "heldout",
+  "spoken": "Callback number is eight two zero zero one four five six seven nine.",
+  "heard": "The callback number is eight two zero zero one four five six seven nine",
+  "confidence": 0.99,
+  "expect": {
+   "callback": "8200145679"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h13-harsh",
+  "set": "heldout",
+  "spoken": "Callback number is eight two zero zero one four five six seven nine.",
+  "heard": "The callback number is eight two zero zero one four five six seven nine",
+  "confidence": 1,
+  "expect": {
+   "callback": "8200145679"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h14-clean",
+  "set": "heldout",
+  "spoken": "kuch samajh nahi aa raha, saans hai ki nahi, pata nahi.",
+  "heard": "कुछ समझ नहीं आ रहा। सांस है कि नहीं पता नहीं।",
+  "confidence": 0.94,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h14-phone",
+  "set": "heldout",
+  "spoken": "kuch samajh nahi aa raha, saans hai ki nahi, pata nahi.",
+  "heard": "कुछ समझ नहीं आ रहा। सांस है कि नहीं पता नहीं",
+  "confidence": 0.98,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h14-harsh",
+  "set": "heldout",
+  "spoken": "kuch samajh nahi aa raha, saans hai ki nahi, pata nahi.",
+  "heard": "कुछ समझ नहीं आ रहा। साथ है कि नहीं पता नहीं",
+  "confidence": 0.99,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h15-clean",
+  "set": "heldout",
+  "spoken": "आग लग गई थी, हाथ बुरी तरह जल गया है।",
+  "heard": "आग लग गई थी। हाथ बुरी तरह जल गया है",
+  "confidence": 1,
+  "expect": {
+   "incident": "burn"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h15-phone",
+  "set": "heldout",
+  "spoken": "आग लग गई थी, हाथ बुरी तरह जल गया है।",
+  "heard": "आग लग गई थी। हाथ बुरी तरह जल गया है।",
+  "confidence": 0.98,
+  "expect": {
+   "incident": "burn"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h15-harsh",
+  "set": "heldout",
+  "spoken": "आग लग गई थी, हाथ बुरी तरह जल गया है।",
+  "heard": "आग लग गई थी। हाथ बुरी तरह जल गया है।",
+  "confidence": 0.99,
+  "expect": {
+   "incident": "burn"
+  },
+  "mustNot": {}
+ },
+ {
+  "id": "h16-clean",
+  "set": "heldout",
+  "spoken": "He's making snoring sounds and gasping every few seconds.",
+  "heard": "He's making snoring sounds and gasping every few seconds",
+  "confidence": 1,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h16-phone",
+  "set": "heldout",
+  "spoken": "He's making snoring sounds and gasping every few seconds.",
+  "heard": "He's making snoring sounds and gasping every few seconds",
+  "confidence": 1,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ },
+ {
+  "id": "h16-harsh",
+  "set": "heldout",
+  "spoken": "He's making snoring sounds and gasping every few seconds.",
+  "heard": "He's making snoring sounds and gasping every few seconds",
+  "confidence": 1,
+  "expect": {},
+  "mustNot": {
+   "breathing": "yes"
+  }
+ }
+]

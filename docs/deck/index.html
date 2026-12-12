@@ -105,7 +105,7 @@
    <div>
     <div class="mark"><span class="plate">108</span><span class="word">Saathi</span></div>
     <h1>A voice-first co-pilot for India's 108 emergency call takers</h1>
-    <p class="lead">It listens to a panicked caller in Hindi, Gujarati, English or a mix, fills the incident form as they speak, and helps the call taker act faster. The AI never talks to the caller and never decides alone.</p>
+    <p class="lead">It listens to a panicked caller in Hindi, Gujarati, English or a mix, fills the incident form while they speak, tells the call taker what first aid to read out right now, and checks that the ambulance crew has the latest location. The AI never talks to the caller and never decides alone.</p>
     <div class="facts">
       <div>Built by<b>Pratik Patel, Ahmedabad</b></div>
       <div>Hackathon<b>India Runs on Voice</b></div>
@@ -139,14 +139,14 @@
 <section class="slide">
   <div class="page">
     <p class="kicker">The solution: one core flow, done by speaking</p>
-    <h1>The caller talks, the form fills itself, the call taker stays in charge</h1>
+    <h1>The caller talks, the form fills itself, the patient gets help, the crew gets the right place</h1>
     <div class="flow">
-      <div class="step"><div class="n">1</div><div><b>The caller speaks</b><span>A real speech engine (ElevenLabs Scribe) transcribes each sentence and detects Hindi, Gujarati, English or a mix on its own. No language picker.</span></div></div>
-      <div class="step"><div class="n">2</div><div><b>The incident tag fills, after they finish</b><span>What happened, patients, responsive, breathing, bleeding, location, callback number. Live captions while they speak; facts only once the sentence ends.</span></div></div>
-      <div class="step"><div class="n">3</div><div><b>Every fact shows how sure it is</b><span>Heard clearly, a guess, two different answers, not said yet, or confirmed by the call taker. Each with the caller's own words.</span></div></div>
-      <div class="step"><div class="n">4</div><div><b>Urgency and the next question</b><span>Critical, Serious, Stable or Assessing, with the reason. Then the one question to ask next, in the caller's language.</span></div></div>
-      <div class="step"><div class="n">5</div><div><b>A first-aid card to read out</b><span>Picked from a fixed, sourced library once the facts behind it are confirmed. Steps appear only after the call taker confirms.</span></div></div>
-      <div class="step"><div class="n">6</div><div><b>Run by voice, hands-free</b><span>“khoon confirm”, “saans nahi”, “card padho”, “step ho gaya”, dictated with Wispr Flow or the mic.</span></div></div>
+      <div class="step"><div class="n">1</div><div><b>The caller speaks, words appear live</b><span>Audio streams in 100 ms frames to a real speech engine. Hindi, Gujarati, English or a mix, detected per sentence. No language picker.</span></div></div>
+      <div class="step"><div class="n">2</div><div><b>The incident tag fills while they talk</b><span>Facts are taken from stable clauses, with self-corrections (“Maninagar… sorry, Isanpur”) and “pata nahi” kept honest. Noise fills nothing.</span></div></div>
+      <div class="step"><div class="n">3</div><div><b>First aid comes first</b><span>A big “Say to the caller now” line in their language, then a re-check question. If the caller says something that changes the card (“ab saans nahi”), a red alert asks the call taker to re-check.</span></div></div>
+      <div class="step"><div class="n">4</div><div><b>Location without guessing</b><span>The caller's own place and the incident place are kept apart. Unclear or ambiguous places never get a pin. The call taker confirms.</span></div></div>
+      <div class="step"><div class="n">5</div><div><b>After dispatch, the loop is closed</b><span>Numbered location versions to the crew. A correction needs approval, and the screen says “not delivered” until the crew acknowledges the latest one. (Simulated crew.)</span></div></div>
+      <div class="step"><div class="n">6</div><div><b>Run by voice, hands-free</b><span>“saans nahi”, “card padho”, “pin confirm karke bhejo”, “correction approve” — dictated with Wispr Flow. Punctuation and capitals are ignored.</span></div></div>
     </div>
     <div class="states">
       <span class="s-heard"><i></i>Heard clearly</span><span class="s-guess"><i></i>Guess, check it</span><span class="s-conf"><i></i>Caller said two things</span><span class="s-unk"><i></i>Not said yet</span><span class="s-you"><i></i>Confirmed by you</span>
@@ -167,6 +167,38 @@
   <div class="strip red"><span>Product</span></div>
 </section>
 
+<!-- 4b · Care first -->
+<section class="slide">
+  <div class="page" style="padding-bottom:48px">
+    <p class="kicker">Patient care first</p>
+    <h1 style="font-size:52px;max-width:none">When the patient gets worse mid-call, Saathi says so at once</h1>
+    <div class="cols" style="grid-template-columns: 1.55fr 1fr; margin-top: 26px; align-items: start;">
+      <div class="shot"><img src="escalate-crop.png" alt="Breathing was confirmed, then the caller says 'ab saans nahi le rahe'; a red alert asks to re-check and offers hands-only CPR" /></div>
+      <ul class="clean">
+        <li><b>Say to the caller now.</b> The next first-aid step, big, in the caller's language, with English underneath.</li>
+        <li><b>Escalation watch.</b> Breathing was confirmed, then the caller says “ab saans nahi le rahe”. Saathi shows their words, the question to ask now, and one button to start CPR.</li>
+        <li><b>It never switches on its own.</b> The call taker re-checks and decides.</li>
+        <li><b>Map shrinks after dispatch</b> to a one-line strip, so the screen is about the patient.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="strip red"><span>Care</span></div>
+</section>
+
+<!-- 4c · Location and handoff -->
+<section class="slide">
+  <div class="page" style="padding-bottom:48px">
+    <p class="kicker">Location and the crew</p>
+    <h1 style="font-size:50px;max-width:none">“Main Maninagar mein hoon, accident Isanpur mein hai” — and then the caller corrects it</h1>
+    <div class="cols" style="grid-template-columns: 0.62fr 1.38fr; margin-top: 24px; align-items: start;">
+      <div class="shot"><img src="map-crop.png" alt="Map panel: caller in Maninagar, incident in Isanpur, kept apart; no pin until confirmed" /></div>
+      <div class="shot"><img src="handoff-crop.png" alt="After dispatch the caller corrects to Vatva; correction approved as v2 but the crew tablet is offline: 'Latest correction NOT delivered'" /></div>
+    </div>
+    <div class="foot" style="padding-top:16px"><span>Left: two places, kept apart, no pin until the call taker confirms. Right: correction approved as v2 while the crew tablet is offline — the screen stays red until the crew acknowledges v2. Crew is simulated.</span></div>
+  </div>
+  <div class="strip amber"><span>Handoff</span></div>
+</section>
+
 <!-- 5 · Safety -->
 <section class="slide">
   <div class="page">
@@ -177,15 +209,36 @@
         <li><b>Medical text is never written by AI.</b> The engine only returns a card ID; steps come word for word from a fixed library with sources and a “not clinically validated” tag.</li>
         <li><b>Noise never becomes a fact.</b> Unclear audio is struck through and fills nothing. “Shayad” or “maybe” makes a fact only a guess.</li>
         <li><b>Contradictions are never overwritten.</b> Both answers stay side by side and the call taker decides.</li>
-        <li><b>Missing facts never look “stable”.</b> Location is never auto-confirmed.</li>
-        <li><b>Every fact, override and step is timestamped</b> in the record of the call.</li>
-        <li><b>45 automated tests</b> check these rules, using real engine transcripts as test cases.</li>
+        <li><b>Missing facts never look “stable”.</b> Location is never auto-confirmed; unclear audio never moves a pin or reroutes the crew.</li>
+        <li><b>A confirmed fact is never silently changed.</b> If the caller later says the opposite, Saathi raises a re-check alert instead.</li>
+        <li><b>Every fact, override, dispatch and crew acknowledgement is timestamped</b> in one record of the call.</li>
+        <li><b>128 automated tests</b> check these rules, plus same-origin, rate and quota limits on the server.</li>
       </ul>
       <div class="shot"><img src="conflict-crop.png" alt="Breathing shown as 'Caller said two things' with both answers; no first-aid card until resolved" /></div>
     </div>
     <div class="foot"><span>Right: the caller said “breathing”, then “not breathing”. Saathi blocks the CPR card until the call taker decides.</span><span><b>108 Saathi</b></span></div>
   </div>
   <div class="strip ink"><span>Safety</span></div>
+</section>
+
+<!-- 5b · Honest numbers -->
+<section class="slide">
+  <div class="page">
+    <p class="kicker">What we measured — and what we did not</p>
+    <h1>Honest numbers, kept in separate tiers</h1>
+    <table>
+      <thead><tr><th>Tier</th><th>What it measures</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Simulated</td><td>Our own code only: text frames over a local WebSocket, no audio, no speech engine.</td><td>First interim <span class="num">20 ms</span> P50; extract + validate <span class="num">1.6 ms</span> P50. Not a speech latency.</td></tr>
+        <tr><td>2 · Real audio</td><td>6 recorded clips → ElevenLabs realtime, 100 ms paced frames.</td><td>Speech end → dispatch card <span class="num">363 ms</span> P50 / <span class="num">390 ms</span> P95. First interim from audio start <span class="num">2,585 ms</span> P50.</td></tr>
+        <tr><td>3 · Live mic / phone line</td><td>Real callers, real lines.</td><td><b>Not run yet.</b></td></tr>
+        <tr><td>Location &amp; crew</td><td>4 synthetic cases: caller ≠ incident, ambiguous landmark, correction after dispatch, crew offline.</td><td>4/4 places understood, <span class="num">0</span> wrong auto-pins, <span class="num">0</span> cases ending with the crew on an old pin. Manual relay is a stated model, not a measurement.</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin-top:26px;font-size:26px">Not tested yet: Sarvam, Deepgram and Gujarati speech quality. Our 18-case set was used while fixing, so it is no longer held out. <b>Not production-ready.</b></p>
+    <div class="foot"><span>Reproduce: <code>npm run audit:benchmark</code> and <code>npm run eval:handoff</code>. Raw JSON in <code>docs/</code>.</span><span><b>108 Saathi</b></span></div>
+  </div>
+  <div class="strip ink"><span>Evidence</span></div>
 </section>
 
 <!-- 6 · Users & scale -->
@@ -212,11 +265,12 @@
     <table>
       <thead><tr><th>Layer</th><th>What we use today</th><th>If it gets costly or stops working</th></tr></thead>
       <tbody>
-        <tr><td>Speech to text</td><td>ElevenLabs Scribe v2 through our own server. The key never reaches the browser; per-IP and daily limits protect it.</td><td>Falls back on its own to the free browser engine. One adapter (<code>/api/transcribe</code>) lets us switch to Bhashini, Sarvam or self-hosted Whisper.</td></tr>
+        <tr><td>Speech to text</td><td>ElevenLabs realtime streaming over our own WebSocket gateway. Keys stay on the server; same-origin, per-IP, idle and daily limits protect them.</td><td>Falls back on its own to the free browser engine. Adapters for Sarvam and Deepgram are built (not yet tested); Bhashini or self-hosted Whisper can plug into the same gateway.</td></tr>
         <tr><td>Understanding</td><td>Our own language rules for Roman Hinglish, Devanagari and Gujarati, including how engines mis-spell Gujarati. Runs locally, costs ₹0.</td><td>No outside dependency. An optional AI extractor could only ever fill fields, never medical text.</td></tr>
         <tr><td>First-aid content</td><td>A fixed JSON library of 6 cards in English, Hindi and Gujarati, with sources.</td><td>Static content: no runtime cost. Clinical review and operator sign-off before any real use.</td></tr>
         <tr><td>Call taker's voice</td><td>Wispr Flow dictation into the command bar, a mic button and the “/” shortcut.</td><td>Every action also has a button, so nothing depends on one voice tool.</td></tr>
-        <tr><td>Demo voices</td><td>ElevenLabs Eleven v3, generated once and stored in the repo.</td><td>The app needs no key to play or run them.</td></tr>
+        <tr><td>Location &amp; map</td><td>Our own Gujarat place list and an offline area map, so the demo works without internet. Crew handoff is simulated.</td><td>Next: free OpenStreetMap tiles and search, and Android Emergency Location Service once a state connects it — no link for the caller to tap.</td></tr>
+        <tr><td>Demo voices</td><td>ElevenLabs Eleven v3 for all 7 demo calls, generated once and stored in the repo.</td><td>The app needs no key to play or run them; without recordings it falls back to the browser voice.</td></tr>
         <tr><td>Hosting</td><td>One Docker container, no database, port 3000.</td><td>Runs on any Linux host, including on-premise inside a control room.</td></tr>
       </tbody>
     </table>
@@ -251,17 +305,17 @@
     <h1>What works today</h1>
     <div class="cols" style="grid-template-columns: 1.2fr 1fr; margin-top: 30px; align-items: start;">
       <ul class="clean">
-        <li><b>Live calls with a real speech engine</b>, language detected on every sentence, with a retry in the caller's own language when the engine is unsure.</li>
-        <li><b>Four demo calls with recorded voices:</b> Hinglish accident, Gujarati labour, a noisy collapse where breathing changes mid-call, and an English choking call.</li>
-        <li><b>Incident tag, urgency, next question and six first-aid cards</b>, all driven by confirmed facts only.</li>
-        <li><b>Hands-free control</b> with Wispr Flow, the mic or the “/” shortcut.</li>
-        <li><b>About 2,400 lines of code and 45 automated tests.</b> Starts with no keys.</li>
+        <li><b>Streaming live calls</b> with a real speech engine; the tag fills while the caller is still talking.</li>
+        <li><b>Seven demo calls with recorded voices,</b> including a caller who is not at the scene and corrects the place after dispatch.</li>
+        <li><b>Care first:</b> say-now first-aid steps, re-check questions and the escalation watch.</li>
+        <li><b>Location without guessing</b> and a <b>simulated crew handoff</b> with versions and acknowledgements.</li>
+        <li><b>About 9,300 lines of code and 128 automated tests.</b> Starts with no keys.</li>
       </ul>
       <div>
         <div class="run">git clone https://github.com/Pratik00531/108-saathi<br/>cd 108-saathi<br/>docker compose up --build<br/><span style="color:#9fb3ff">open http://localhost:3000</span></div>
         <p class="small muted" style="margin-top:18px">Without a key, live calls use the browser's speech engine. Add <code>ELEVENLABS_API_KEY</code> to <code>.env</code> for the real engine and automatic language.</p>
         <h2 style="margin-top:28px">Not in this round</h2>
-        <p class="small">Phone-line integration, maps and ambulance tracking, and separate tags for several patients on one call. Demo calls use synthetic data only.</p>
+        <p class="small">Phone-line integration, a real crew app, live-mic and Gujarati speech benchmarks, a full India map, and separate tags for several patients on one call. First-aid cards still need clinical sign-off. Demo calls use synthetic data only.</p>
       </div>
     </div>
     <div class="foot"><span>Voices and speech to text: ElevenLabs. Icons: Health Icons (CC0) and Tabler (MIT).</span><span class="mark"><span class="plate" style="font-size:22px;padding:0 8px">108</span><b style="font-size:22px">Saathi</b></span></div>

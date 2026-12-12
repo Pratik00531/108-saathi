@@ -11,7 +11,7 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
 };
 
 const VALUE_TEXT: Partial<Record<FieldKey, Record<string, string>>> = {
-  incident: { accident: 'Road accident', cardiac: 'Chest pain, possible cardiac', choking: 'Choking', labour: 'Labour', burn: 'Burn', fall: 'Fall', other: 'Other' },
+  incident: { accident: 'Road accident', cardiac: 'Chest pain, possible cardiac', choking: 'Choking', labour: 'Labour', burn: 'Burn', fall: 'Fall', poisoning: 'Poisoning / overdose', other: 'Other' },
   conscious: { yes: 'Awake and responding', no: 'Unconscious' },
   breathing: { yes: 'Breathing', no: 'Not breathing', difficult: 'Struggling to breathe' },
   bleeding: { heavy: 'Heavy bleeding', yes: 'Bleeding', no: 'No bleeding' },

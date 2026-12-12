@@ -140,3 +140,53 @@ describe('108 Saathi – care first', () => {
     expect(container.querySelector('.read-now')?.textContent).toMatch(/Say to the caller now · step 1/);
   });
 });
+
+describe('108 Saathi – escalation watch in the real demo flow', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const say = async (text: string) => {
+    const input = container.querySelector('.cmd-field input') as HTMLInputElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  };
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }));
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(<App />));
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('breathing confirmed "yes", then the caller says "ab saans nahi" → red re-check alert for CPR', async () => {
+    await act(async () => container.querySelector<HTMLElement>('.demo-menu summary')!.click());
+    await act(async () => button(container, 'Noisy – collapse').click());
+    for (let i = 0; i < 200; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      const t = container.querySelector('main')!.textContent!;
+      if (t.includes('Saans le rahe hain') && !t.includes('Nahi nahi')) break;
+    }
+    await say('saans confirm');
+    await say('behosh');
+    for (let i = 0; i < 60; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+    }
+    expect(container.querySelector('main')!.textContent).toContain('Nahi nahi');
+    expect(container.querySelector('.alert.escalate')?.textContent).toMatch(/hands-only CPR/);
+  });
+});

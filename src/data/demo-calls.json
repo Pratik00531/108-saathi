@@ -428,7 +428,7 @@
         "lang": "hi",
         "confidence": 1,
         "text": "108, aapki kya emergency hai?",
-        "speak": "108, aapki kya emergency hai?"
+        "speak": "एक सौ आठ, आपकी क्या इमरजेंसी है?"
       },
       {
         "t": 3,
@@ -436,7 +436,7 @@
         "lang": "mix",
         "confidence": 0.9,
         "text": "Main Maninagar mein hoon, mere bhai ka accident Isanpur mein hua hai, bike se gir gaya",
-        "speak": "Main Maninagar mein hoon, mere bhai ka accident Isanpur mein hua hai, bike se gir gaya"
+        "speak": "[worried] मैं मणिनगर में हूँ, मेरे भाई का एक्सीडेंट ईसनपुर में हुआ है... बाइक से गिर गया।"
       },
       {
         "t": 9,
@@ -444,7 +444,7 @@
         "lang": "hi",
         "confidence": 1,
         "text": "Accident ki jagah pe koi landmark?",
-        "speak": "Accident ki jagah pe koi landmark?"
+        "speak": "एक्सीडेंट की जगह पे कोई लैंडमार्क?"
       },
       {
         "t": 12,
@@ -452,15 +452,15 @@
         "lang": "mix",
         "confidence": 0.9,
         "text": "Isanpur BRTS bus stand ke paas, wo road pe pada hai",
-        "speak": "Isanpur BRTS bus stand ke paas, wo road pe pada hai"
+        "speak": "ईसनपुर बीआरटीएस बस स्टैंड के पास, वो रोड पे पड़ा है।"
       },
       {
         "t": 17,
         "speaker": "dispatcher",
         "lang": "hi",
         "confidence": 1,
-        "text": "Theek hai, ambulance bhej raha hoon.",
-        "speak": "Theek hai, ambulance bhej raha hoon.",
+        "text": "Theek hai, ambulance bhej rahi hoon.",
+        "speak": "ठीक है, एम्बुलेंस भेज रही हूँ।",
         "command": "pin confirm karke bhejo"
       },
       {
@@ -469,7 +469,7 @@
         "lang": "hi",
         "confidence": 1,
         "text": "Wo hosh mein hai?",
-        "speak": "Wo hosh mein hai?"
+        "speak": "वो होश में है?"
       },
       {
         "t": 23,
@@ -477,7 +477,7 @@
         "lang": "hi",
         "confidence": 0.9,
         "text": "Haan, bol raha hai, pair se khoon nikal raha hai",
-        "speak": "Haan, bol raha hai, pair se khoon nikal raha hai",
+        "speak": "[shaky] हाँ, बोल रहा है... पैर से खून निकल रहा है।",
         "command": "crew offline"
       },
       {
@@ -486,15 +486,15 @@
         "lang": "mix",
         "confidence": 0.9,
         "text": "Sorry, galti se bola. Accident Vatva mein hua, GIDC gate number 2 ke saamne",
-        "speak": "Sorry, galti se bola. Accident Vatva mein hua, GIDC gate number 2 ke saamne"
+        "speak": "[rushed] सॉरी, गलती से बोला! एक्सीडेंट वटवा में हुआ, जीआईडीसी गेट नंबर दो के सामने।"
       },
       {
         "t": 33,
         "speaker": "dispatcher",
         "lang": "hi",
         "confidence": 1,
-        "text": "Samajh gaya, gaadi ko naya location bhej raha hoon.",
-        "speak": "Samajh gaya, gaadi ko naya location bhej raha hoon."
+        "text": "Samajh gayi, gaadi ko naya location bhej rahi hoon.",
+        "speak": "समझ गई, गाड़ी को नया लोकेशन भेज रही हूँ।"
       }
     ]
   }

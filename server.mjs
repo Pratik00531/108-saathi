@@ -125,6 +125,11 @@ const isRateLimited = createRateLimiter(60);
 
 function readBody(req, maxBytes = MAX_AUDIO) {
   return new Promise((resolve, reject) => {
+    // Declared too large: refuse before reading, so the client gets a clean 413 instead of a reset socket.
+    if (Number(req.headers['content-length'] || 0) > maxBytes) {
+      reject(new Error('too large'));
+      return;
+    }
     const chunks = [];
     let size = 0;
     req.on('data', (c) => {

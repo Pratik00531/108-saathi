@@ -6,12 +6,12 @@
       "role": "call taker (all calls)"
     },
     "TX3LPaxmHKxFdv7VOQHJ": {
-      "name": "Liam (son, accident)",
-      "role": "caller in hinglish-accident"
+      "name": "Liam (brother, handoff correction)",
+      "role": "caller in handoff-correction"
     },
     "cjVigY5qzO86Huf0OWal": {
-      "name": "Eric (husband, labour)",
-      "role": "caller in gujarati-labour"
+      "name": "Eric (highway crash)",
+      "role": "caller in multilingual-multi-patient"
     },
     "cgSgspJ2msm6clMCkdW9": {
       "name": "Jessica (granddaughter, collapse)",
@@ -64,6 +64,32 @@
       "english-choking/05.mp3",
       "english-choking/06.mp3",
       "english-choking/07.mp3"
+    ],
+    "correction-uncertainty": [
+      "correction-uncertainty/00.mp3",
+      "correction-uncertainty/01.mp3",
+      "correction-uncertainty/02.mp3",
+      "correction-uncertainty/03.mp3",
+      "correction-uncertainty/04.mp3",
+      "correction-uncertainty/05.mp3"
+    ],
+    "multilingual-multi-patient": [
+      "multilingual-multi-patient/00.mp3",
+      "multilingual-multi-patient/01.mp3",
+      "multilingual-multi-patient/02.mp3",
+      "multilingual-multi-patient/03.mp3",
+      "multilingual-multi-patient/04.mp3"
+    ],
+    "handoff-correction": [
+      "handoff-correction/00.mp3",
+      "handoff-correction/01.mp3",
+      "handoff-correction/02.mp3",
+      "handoff-correction/03.mp3",
+      "handoff-correction/04.mp3",
+      "handoff-correction/05.mp3",
+      "handoff-correction/06.mp3",
+      "handoff-correction/07.mp3",
+      "handoff-correction/08.mp3"
     ]
   }
 }

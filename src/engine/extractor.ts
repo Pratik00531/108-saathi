@@ -9,6 +9,10 @@ import {
   SELF_CORRECTION_RE,
   UNCERTAINTY_RETRACTION_RE,
   isNegatedAfter,
+  REMOTE_PAST_RE,
+  HYPOTHETICAL_RE,
+  NOW_RE,
+  HEAVY_BLEED_ACROSS_RE,
 } from './lexicon';
 import { levenshtein, matchContextualLocations } from './vocabulary';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type Lang, type Speaker, type TranscriptLine } from './types';
@@ -19,6 +23,9 @@ const NUMBER_WORDS: Record<string, string> = {
   zero: '0', oh: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9',
   शून्य: '0', जीरो: '0', ज़ीरो: '0', एक: '1', दो: '2', तीन: '3', चार: '4', पांच: '5', पाँच: '5', छह: '6', छः: '6', छे: '6', सात: '7', आठ: '8', नौ: '9',
   શૂન્ય: '0', એક: '1', બે: '2', ત્રણ: '3', ચાર: '4', પાંચ: '5', છ: '6', સાત: '7', આઠ: '8', નવ: '9',
+  // romanised Hindi / Gujarati (only used inside a run of 6+ number words, so common words are safe)
+  shunya: '0', shoonya: '0', sunya: '0', ek: '1', do: '2', teen: '3', tran: '3', char: '4', chaar: '4', paanch: '5', panch: '5',
+  chhe: '6', chhah: '6', chha: '6', che: '6', saat: '7', sat: '7', aath: '8', aat: '8', nau: '9', nav: '9',
 };
 
 /** Phone numbers read out as words ("nau aath saat...", "nine eight two...") become digits. Needs 6+ in a row. */
@@ -180,9 +187,14 @@ function extractFieldsFromClause(text: string, hedged: boolean): Extraction[] {
   return results;
 }
 
+const CONTRAST_START_RE = /^(par|pr|lekin|magar|but|however|पर|लेकिन|मगर|પણ|પરંતુ)(?=\s|$)/i;
+/** Splits "...behosh ho gaye the par abhi baat kar rahe hain" before the contrast word (keeps it on the next clause). */
+const CONTRAST_SPLIT_RE = /\s+(?=(?:lekin|magar|but|however|लेकिन|मगर|પણ|પરંતુ)\s|(?:par|pr|पर)\s+(?:ab|abhi|अब|अभी|હવે)(?=\s|$))/i;
+
 function extractFieldsClauseAware(text: string): Extraction[] {
   const clauses = text
     .split(/(?:\.\.\.+|[,.!?\u0964;])+/)
+    .flatMap((c) => c.split(CONTRAST_SPLIT_RE))
     .map((c) => c.trim())
     .filter(Boolean);
   if (clauses.length <= 1) {
@@ -190,12 +202,23 @@ function extractFieldsClauseAware(text: string): Extraction[] {
   }
   const seen = new Set<FieldKey>();
   const out: Extraction[] = [];
+  const heavy = HEAVY_BLEED_ACROSS_RE.exec(text);
+  if (heavy && !HEDGE_RE.test(text)) {
+    seen.add('bleeding');
+    out.push({ field: 'bleeding', value: 'heavy', certainty: 'heard', snippet: snippetAround(text, heavy.index, heavy.index + heavy[0].length), symptom: symptomLabel('bleeding', 'heavy') });
+  }
   for (const clause of clauses) {
     const clauseHedged = HEDGE_RE.test(clause);
+    // "...behosh ho gaye the, par abhi baat kar rahe hain": a later clause about NOW (or after "par/lekin/but")
+    // describes the patient's present state and overrides an earlier clause for the same field.
+    const overrides = NOW_RE.test(clause) || CONTRAST_START_RE.test(clause);
     for (const ex of extractFieldsFromClause(clause, clauseHedged)) {
       if (!seen.has(ex.field)) {
         seen.add(ex.field);
         out.push(ex);
+      } else if (overrides && ex.field !== 'location' && ex.field !== 'callback') {
+        const i = out.findIndex((o) => o.field === ex.field);
+        if (i >= 0 && out[i].value !== ex.value && !(out[i].field === 'bleeding' && out[i].value === 'heavy')) out[i] = ex;
       }
     }
   }
@@ -244,9 +267,54 @@ function extractLocationFromClause(text: string): { value: string; landmark?: st
  * Pulls structured facts from ONE caller line.
  * Never runs on unclear audio. Location is always only a guess.
  */
+/** Marker: correct whatever value the field currently holds (resolved in caseState.mergeEvidence). */
+export const PREVIOUS_VALUE = '__previous__';
+const CROSS_LINE_CORRECTABLE = new Set<FieldKey>(['patients', 'incident', 'callback']);
+
+/** Removes clauses about the remote past or hypotheticals, unless they also speak about now. */
+export function dropNonCurrentClauses(text: string): string {
+  const parts = text.split(/((?:\.\.\.+|[,.!?\u0964;])+)/);
+  let out = '';
+  for (let i = 0; i < parts.length; i += 2) {
+    const clause = parts[i] ?? '';
+    const sep = parts[i + 1] ?? '';
+    const stale = (REMOTE_PAST_RE.test(clause) || HYPOTHETICAL_RE.test(clause)) && !NOW_RE.test(clause);
+    if (!stale) out += clause + sep;
+  }
+  return out;
+}
+
+const COUNT_NUM: Record<string, number> = {
+  '1': 1, ek: 1, one: 1, एक: 1, એક: 1, '2': 2, do: 2, two: 2, दो: 2, બે: 2, '3': 3, teen: 3, three: 3, तीन: 3, ત્રણ: 3,
+  '4': 4, char: 4, chaar: 4, four: 4, चार: 4, ચાર: 4, '5': 5, paanch: 5, panch: 5, five: 5, पांच: 5, પાંચ: 5,
+};
+const COUNT_UNIT =
+  '(?:log|logon|aadmi|aurat|aurtein|bachche|bacche|bachcha|baccha|bachchi|ladke|ladka|ladki|ladkiyan|people|persons?|men|man|women|woman|kids?|children|child|jan|लोग|आदमी|औरत|बच्चे|बच्चा|बच्ची|लड़के|लड़का|लड़की|જણ|લોકો|બાળક|બાળકો|છોકરા|છોકરી)';
+const COUNT_RE = new RegExp(`(?:^|[\\s,])(${Object.keys(COUNT_NUM).join('|')})\\s+${COUNT_UNIT}(?=$|[\\s,.!?])`, 'gi');
+
+/** "do bachche aur ek aadmi" → 3. Sums two or more counted groups in one line (never a single one). */
+export function summedPatientCount(text: string): number | null {
+  const nums = [...text.matchAll(COUNT_RE)].map((m) => COUNT_NUM[m[1].toLowerCase()] ?? 0).filter((n) => n > 0);
+  if (nums.length < 2 || !/\b(aur|and|ane|plus)\b|और|અને/i.test(text)) return null;
+  const total = nums.reduce((a, b) => a + b, 0);
+  return total >= 2 && total <= 20 ? total : null;
+}
+
 export function extractLine(line: TranscriptLine): Extraction[] {
+  const out = extractLineInner(line);
+  if (line.speaker !== 'caller' || isUnclear(line)) return out;
+  const total = summedPatientCount(normalise(line.text));
+  if (total === null) return out;
+  const prev = out.find((e) => e.field === 'patients');
+  const summed: Extraction = { ...(prev ?? out[0] ?? ({} as Extraction)), field: 'patients', value: String(total), certainty: 'heard' };
+  if (!prev && !out[0]) return out;
+  return [...out.filter((e) => e.field !== 'patients'), summed];
+}
+
+function extractLineInner(line: TranscriptLine): Extraction[] {
   if (line.speaker !== 'caller' || isUnclear(line)) return [];
-  const text = normalise(line.text);
+  const text = dropNonCurrentClauses(normalise(line.text));
+  if (!text.trim()) return [];
   const patientDetail = extractPatientMeta(text);
 
   // 1. Epistemic uncertainty / retraction handling
@@ -339,7 +407,10 @@ export function extractLine(line: TranscriptLine): Extraction[] {
       }
     }
     for (const af of afterMap.values()) {
-      merged.push(af);
+      // "sorry, teen log hain" on a NEW line corrects what was said before. Only for non-vital fields:
+      // a flip on breathing/consciousness/bleeding stays a conflict so the dispatcher re-checks.
+      if (!beforeText && CROSS_LINE_CORRECTABLE.has(af.field)) merged.push({ ...af, correctionOf: PREVIOUS_VALUE });
+      else merged.push(af);
     }
 
     if (afterLoc) {

@@ -34,27 +34,34 @@ const r = (field: FieldKey, re: RegExp, value: string, certainty: 'heard' | 'gue
 
 export const RULES: Rule[] = [
   // ---------- breathing (explicit negatives first) ----------
-  r('breathing', /(saans|saas|sans)\s*(bhi\s*)?(nahi|nahin|nai|band|ruk)|not breathing|no breathing|सांस\s*(भी\s*)?(नहीं|नही|बंद|रुक)|श्वास\s*(नहीं|बंद|नथी|लेता\s*नथी)|\b(shwaas|shwas)\s*(nathi|bandh)\b|શ્વાસ\s*(નથી(\s*આવતો)?|બંધ)|શ્વાસ\s*(લેતા|આવતો)\s*નથી/i, 'no'),
+  // Agonal / abnormal breathing ("khar khar", gasping, "beech beech mein saans") is NOT normal breathing.
+  // Kept as a guess so the escalation watch asks the dispatcher to re-check for CPR (it never confirms on its own).
+  r('breathing', /\b(saans|saas|sans)\s*(to|toh)?\s*chal\s*(rahi|raha|rahe)\b(?!\s*(nahi|nahin))|सांस\s*(तो\s*)?चल\s*(रही|रहा)(?!\s*नहीं)|શ્વાસ\s*(તો\s*)?ચાલે\s*છે/i, 'yes'),
+  r('breathing', /khar[\s-]*khar|ghar[\s-]*ghar|kharr?ate|gasp(ing|s)?|agonal|beech[\s-]*beech\s*(me|mein)?\s*(saans|saas)|ruk[\s-]*ruk\s*(ke|kar)\s*(saans|saas)|(saans|saas)\s*ruk[\s-]*ruk\s*ke|ajeeb\s*(si\s*)?(saans|saas)|खर[\s-]*खर|घर[\s-]*घर|खर्राटे|रुक[\s-]*रुक\s*(कर|के)\s*सांस|ઘર[\s-]*ઘર|ખર[\s-]*ખર/i, 'no', 'guess'),
+  r('breathing', /(saans|saas|sans)\s*(bhi\s*)?(nahi|nahin|nai|nathi|band|ruk)|chhati\s*(hil|chal)\s*(nahi|nahin)|chest\s*(is\s*)?not\s*moving|not breathing|no breathing|सांस\s*(भी\s*)?(नहीं|नही|बंद|रुक)|श्वास\s*(नहीं|बंद|नथी|लेता\s*नथी)|\b(shwaas|shwas)\s*(nathi|bandh)\b|શ્વાસ\s*(નથી(\s*આવતો)?|બંધ)|શ્વાસ\s*(લેતા|આવતો)\s*નથી/i, 'no'),
   r('breathing', /(saans|saas|sans)\s*(le|aa)\s*(pa\s*)?(rahe|raha|rahi)|is breathing|breathing\s*(fine|ok)|सांस\s*ले\s*(पा\s*)?(रहे|रहा|रही)|श्वास\s*ले\s*छे|\b(shwaas|shwas|swas|saans|sans)\s*le\s*(chhe|che)\b|શ્વાસ\s*લે/i, 'yes'),
   r('breathing', /(saans|saas)\s*(lene\s*m[ae]in?|lene\s*me|mein)\s*(taklif|dikkat)|breathless|can'?t breathe|cannot breathe|struggling to breathe|सांस\s*लेने\s*में\s*(तकलीफ|दिक्कत|परेशानी)|सांस\s*फूल|हांफ|શ્વાસ\s*ચડ|શ્વાસ\s*લેવામાં\s*તકલીફ/i, 'difficult'),
 
   // ---------- consciousness ----------
-  r('conscious', /\b(unconscious|not conscious)\b(?!.{0,12}(nahi|nahin|nathi))|behosh|be-hosh|not responding|bol\s*(nahi|nahin|nai)\s*(rahe|raha|rahi)|kuch\s*bol\s*nahi|aankh\s*(nahi|nahin)\s*khol|not waking|won'?t wake|not moving|uth\s*(nahi|nahin)|jaag\s*(nahi|nahin)|hil\s*(nahi|nahin)|hosh\s*me(?:in)?\s*(?:bhi\s*)?(nahi|nahin)|बेहोश|बोल\s*(भी\s*)?नहीं|होश\s*में\s*(भी\s*)?नहीं|आंख\s*(भी\s*)?नहीं\s*खोल|जवाब\s*(भी\s*)?नहीं|(उठ|जाग|हिल)(\s*(भी|जाग|उठ))*\s*नहीं|કંઈ\s*બોલતા\s*નથી|ઉઠતા\s*નથી|बेभान|भान\s*मा(ं)?\s*नथी|\bbebhan\b|બેભાન|બોલતા\s*નથી|જવાબ\s*નથી/i, 'no', 'heard', 'yes'),
-  r('conscious', /\b(unconscious|not conscious)\s*(nahi|nahin|nathi)\b|hosh\s*me(?!in\s*(?:bhi\s*)?(?:nahi|nahin))|(?<!main\s(?:\S+\s){0,3})(bol|baat\s*kar)\s*(rahe|raha|rahi)(?!\s*(hoon|hu|hun)\b)|aankh\s*khol\s*(rahe|raha|rahi|li)|\b(conscious|awake)\b(?!\s*(nahi|nahin|nathi))|he is awake|she is awake|is talking|होश\s*में(?!\s*(?:भी\s*)?नहीं)|(?<!मैं\s+(?:\S+\s+){0,3})(बोल|बात\s*कर)\s*(रहे|रहा|रही)(?!\s*हूं)|आंख\s*खोल\s*(रहे|रहा|रही|ली)|ભાનમાં|બોલે\s*છે|વાત\s*કરે|भान\s*मा(ं)?\s*(छे|छ)|भानमा|वात\s*करे|bhan\s*ma\s*chhe|vaat\s*kare/i, 'yes'),
+  r('conscious', /\bbol(ta|te|ti)\s*(nahi|nahin|nathi)\b|बोल(ता|ते|ती)\s*(नहीं|नही|नथी)/i, 'no', 'guess'),
+  r('conscious', /\bbhaa?n\s*(ma|maa|me|mein)?\s*(nathi|nahi|nahin)\b|भान\s*(मा|में|मां)?\s*(नथी|नहीं|नही)|ભાન(માં)?\s*નથી|होश\s*में\s*(नहीं|नही)|\bhosh\s*(me|mein)\s*(nahi|nahin)\b|jawab\s*(bhi\s*)?(nahi|nahin|nai)\s*de/i, 'no'),
+  r('conscious', /\b(unconscious|not conscious)\b(?!.{0,12}(nahi|nahin|nathi))|behosh|be-hosh|not responding|bol\s*(nahi|nahin|nai)\s*(rahe|raha|rahi)|kuch\s*bol\s*nahi|aankh(?:e|en|ein|ien)?\s*(nahi|nahin)\s*khol|not waking|won'?t wake|not moving|uth\s*(nahi|nahin)|jaag\s*(nahi|nahin)|hil\s*(nahi|nahin)|hosh\s*me(?:in)?\s*(?:bhi\s*)?(nahi|nahin)|बेहोश|बोल\s*(भी\s*)?नहीं|होश\s*में\s*(भी\s*)?नहीं|आंख(?:ें|े)?\s*(भी\s*)?नहीं\s*खोल|जवाब\s*(भी\s*)?नहीं|(उठ|जाग|हिल)(\s*(भी|जाग|उठ))*\s*नहीं|કંઈ\s*બોલતા\s*નથી|ઉઠતા\s*નથી|बेभान|भान\s*मा(ं)?\s*नथी|\bbebhan\b|બેભાન|બોલતા\s*નથી|જવાબ\s*નથી|jawab\s*(bhi\s*)?(nahi|nahin|nai)\s*de|respond\s*(nahi|nahin)|not\s*respond|ભાન(માં)?\s*નથી|ભાનમાં\s*નથી/i, 'no', 'heard', 'yes'),
+  r('conscious', /\b(unconscious|not conscious)\s*(nahi|nahin|nathi)\b|hosh\s*me(?!in\s*(?:bhi\s*)?(?:nahi|nahin))|(?<!main\s(?:\S+\s){0,3})(bol|baat\s*kar)\s*(rahe|raha|rahi)(?!\s*(hoon|hu|hun)\b)|aankh(?:e|en|ein|ien)?\s*khol\s*(rahe|raha|rahi|li)|\b(conscious|awake)\b(?!\s*(nahi|nahin|nathi))|he is awake|she is awake|is talking|होश\s*में(?!\s*(?:भी\s*)?नहीं)|(?<!मैं\s+(?:\S+\s+){0,3})(बोल|बात\s*कर)\s*(रहे|रहा|रही)(?!\s*हूं)|आंख(?:ें|े)?\s*खोल\s*(रहे|रहा|रही|ली)|ભાનમાં|બોલે\s*છે|વાત\s*કરે|भान\s*मा(ं)?\s*(छे|छ)|भानमा|वात\s*करे|bhan\s*ma\s*chhe|vaat\s*kare/i, 'yes'),
 
   // ---------- bleeding ----------
-  r('bleeding', /(bahut|bohot|bahot|zyada|jyada|a lot of|lots of)\s*(khoon|khun|blood|bleeding)|(बहुत|ज्यादा|काफी)\s*(ब्लीडिंग|bleeding|blood)|khoon\s*ruk\s*(nahi|nahin)|heavy bleeding|bleeding a lot|(बहुत|ज्यादा|काफी)\s*खून|खून\s*(रुक|बंद\s*हो)\s*नहीं|(ખૂબ|બહુ)\s*(લોહી|લોઈ)|(લોહી|લોઈ)\s*(બહુ|ખૂબ)\s*(નીકળે|વહે)|લોહી\s*બંધ\s*નથી/i, 'heavy'),
+  r('bleeding', /(bahut|bohot|bahot|zyada|jyada|a lot of|lots of)\s*(khoon|khun|blood|bleeding)|(बहुत|ज्यादा|काफी)\s*(ब्लीडिंग|bleeding|blood)|khoon\s*ruk\s*(nahi|nahin)|heavy bleeding|bleeding a lot|(बहुत|ज्यादा|काफी)\s*खून|खून\s*(रुक|बंद\s*हो)\s*नहीं|(ખૂબ|બહુ)\s*(લોહી|લોઈ)|(લોહી|લોઈ)\s*(બહુ|ખૂબ)\s*(નીકળે|વહે)|લોહી\s*બંધ\s*નથી|(khoon|khun|blood|bleeding|lohi|loi|खून|लोही|लोई|લોહી|લોઈ)[^.!?।]{0,30}?(ruk|bandh?|रुक|बंद|बंध|બંધ)\s*(nahi|nahin|nai|nathi|नहीं|नही|नथी|નથી)|(not|won'?t)\s*stop(ping)?\s*bleeding|bleeding\s*(is\s*)?not\s*stopping/i, 'heavy'),
   r('bleeding', /\bno\s*(khoon|khun|bleeding|blood)\b|(bleeding|khoon|blood)\s*(toh\s*|bilkul\s*)?(nahi|nahin|nathi)|(લોઈ|લોહી)\s*નથી|(लोही|लोई|लोइ|\blohi|\bloi)\s*(न\s*)?(नथी|नती|थी|nathi)|लोइन\s*(थी|ती)|लोइनती|लोईनथी/i, 'no'),
   r('bleeding', /khoon|khun|bleeding|blood|खून|रक्त|ब्लड|લોહી|લોઈ|लोही|लोई|\blohi\b/i, 'yes', 'heard', 'no'),
 
   // ---------- incident type ----------
-  r('incident', /accident|takkar|takar|\bskid\b|ठोकर|टक्कर|एक्सीडेंट|दुर्घटना|बाइक\s*से\s*गिर|गाडी\s*ने\s*(मार|ठोक)|અકસ્માત|એક્સિડન્ટ|bike\s*se\s*gir|gaadi\s*ne\s*maar/i, 'accident'),
-  r('incident', /heart\s*attack|heart\s*problem|chest\s*pain|seen[ae]\s*(me|mein)\s*dard|chhati\s*(ma|me|mein)\s*(dard|dukh)|dil\s*pakad|dil\s*ka\s*daura|सीने\s*में\s*दर्द|छाती\s*में\s*दर्द|दिल\s*का\s*दौरा|हार्ट\s*अटैक|છાતીમાં\s*દુખ|હાર્ટ\s*એટેક/i, 'cardiac'),
+  r('incident', /accident|takkar|takar|\bskid\b|ठोकर|टक्कर|एक्सीडेंट|दुर्घटना|बाइक\s*से\s*गिर|गाडी\s*ने\s*(मार|ठोक)|અકસ્માત|એક્સિડન્ટ|bike\s*se\s*gir|gaadi\s*ne\s*maar|\b(car|truck|bus|bike|auto|rickshaw|vehicle|tempo|scooter)\b[^.]{0,20}\b(hit|crash(ed)?|collided|rammed|overturned)\b|\b(crash|collision|hit\s*and\s*run|run\s*over)\b/i, 'accident'),
+  r('incident', /heart\s*attack|heart\s*problem|chest\s*pain|seen[ae]\s*(me|mein)\s*(?:\S+\s+){0,2}dard|chhati\s*(ma|me|mein)\s*(?:\S+\s+){0,2}(dard|dukh)|dil\s*pakad|dil\s*ka\s*daura|सीने\s*में\s*(?:\S+\s+){0,2}दर्द|छाती\s*में\s*(?:\S+\s+){0,2}दर्द|दिल\s*का\s*दौरा|हार्ट\s*अटैक|છાતીમાં\s*દુખ|હાર્ટ\s*એટેક/i, 'cardiac'),
   r('incident', /gale\s*(me|mein)\s*(?:\S+\s+){0,2}(atak|fas)|choking|\bchoke\b|गले\s*में\s*(?:\S+\s+){0,2}(अटक|फंस)|दम\s*घुट|ગળામાં\s*(?:\S+\s+){0,2}(અટક|ફસા)/i, 'choking'),
   r('incident', /delivery|prasav|labou?r\s*pain|pregnant|garbh|dard\s*shuru|पानी\s*की\s*थैली|प्रसव|गर्भवती|डिलीवरी|डिलिवरी|सुवावड|प्रेग्नेंट|दर्द\s*शुरू|ડિલિવરી|પ્રસૂતિ|સગર્ભા|પ્રેગ્નન્ટ/i, 'labour'),
   r('incident', /jal\s*(gaya|gayi|gaye)|jhulas|aag|\bburn(s|ed|ing)?\b|झुलस|जल\s*गय|आग\s*लग|દાઝ|આગ/i, 'burn'),
   r('incident', /gir\s*(gaye|gaya|gayi|pade|padi)|fell\s*down|\bfell\b(?!\s*(asleep|better))|fallen|गिर\s*(गए|गया|गई|पडे|पडी)|પડી\s*ગ(યા|યો|ઈ)/i, 'fall'),
 
+  r('incident', /zeher|zehar|zahar|jahar|poison(ed|ing)?|overdose|bahut\s*saari\s*(goli|goliyan|tablet)|(goli|goliyan|tablets?|pills?)\s*(kha|khaa|le)\s*(li|liya|liye|lein)|keetnashak|keet\s*nashak|pesticide|phenyl|tezaab\s*pi|ज़हर|जहर|विष|ज़हरीला|गोलियां\s*खा|कीटनाशक|ઝેર|દવા\s*પી|ગોળીઓ\s*ખાઈ|\b(jer|zer|jher|zeher)\s*(pee|pi|pidhu|pi\s*lidhu|pee\s*lidhu|kha|khaa)/i, 'poisoning'),
   // ---------- number of patients ----------
   r('patients', /\b(2|do|two)\s*(log|logon|aadmi|people|persons|jan)\b|બે\s*(જણ|લોકો|વ્યક્તિ)|दो\s*(लोग|आदमी)/i, '2'),
   r('patients', /\b(3|teen|three|tran)\s*(log|logon|aadmi|people|persons|jan)\b|ત્રણ\s*(જણ|લોકો)|तीन\s*(लोग|आदमी)/i, '3'),
@@ -67,6 +74,17 @@ export const RULES: Rule[] = [
   // ---------- callback number ----------
   r('callback', /(?<![\d])([6-9](?:[\s-]?\d){9})(?![\d])/, '$1'),
 ];
+
+/** A clause about the remote past ("kal raat", "pichle saal") is history, not the patient's state now. */
+export const REMOTE_PAST_RE =
+  /\b(kal\s*raat|kal\s*subah|parson|pichle\s*(saal|mahine|hafte|baar|week)|last\s*(year|month|week|time)|(do|teen|kuch|ek)?\s*(saal|mahine|hafte)\s*pehle|years?\s*ago|months?\s*ago|weeks?\s*ago|pehle\s*bhi)\b|पिछले\s*(साल|महीने|हफ्ते)|कल\s*रात|साल\s*पहले|ગયા\s*(વર્ષે|મહિને|અઠવાડિયે)|ગઈકાલે/i;
+/** A hypothetical ("agar saans band ho jaaye toh?") is a question, not a fact. */
+export const HYPOTHETICAL_RE = /\b(agar|if|what\s*if|suppose|maan\s*lo)\b|अगर|मान\s*लो/i;
+/** Words that put a clause back in the present even if it mentions the past. */
+/** Bleeding that "won't stop", even when the STT puts a comma between ("khoon bah raha hai, ruk nahi raha"). */
+export const HEAVY_BLEED_ACROSS_RE =
+  /(khoon|khun|blood|bleeding|lohi|loi|खून|लोही|लोई|લોહી|લોઈ)[^.!?]{0,30}?(ruk|bandh?|रुक|बंद|बंध|બંધ)\s*(nahi|nahin|nai|nathi|नहीं|नही|नथी|નથી)/i;
+export const NOW_RE = /\b(ab|abhi|now|right\s*now|aaj|currently)\b|अब|अभी|आज|હમણાં|અત્યારે|આજે/i;
 
 /** Hedge words: when present on a clause, facts in that clause are only a guess. */
 export const HEDGE_RE = /\b(shayad|lagta|maybe|probably|pata nahi)\b|शायद|लगता\s*है|લાગે\s*છે|કદાચ/i;

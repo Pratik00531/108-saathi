@@ -21,6 +21,26 @@ export function isOriginAllowed(req, allowedOrigins, requireOrigin = false) {
   return originUrl.host.toLowerCase() === String(host).toLowerCase();
 }
 
+/** Accepts only a plain object with a known `type`; coerces the fields the gateway reads to safe types. */
+export function sanitizeControl(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.type !== 'string') return null;
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+  return {
+    ...m,
+    type: m.type.slice(0, 40),
+    seq: Number.isFinite(m.seq) ? m.seq : undefined,
+    ts: Number.isFinite(m.ts) ? m.ts : undefined,
+    channel: m.channel === 'dispatcher' ? 'dispatcher' : 'caller',
+    utteranceId: str(m.utteranceId, 80) || null,
+    audioBase64: str(m.audioBase64, 200_000),
+    commit: m.commit === true,
+    text: str(m.text, 2000),
+    lang: str(m.lang, 8),
+    detail: str(m.detail, 200),
+    confidence: Number.isFinite(m.confidence) ? m.confidence : undefined,
+  };
+}
+
 function rejectUpgrade(socket, statusLine) {
   try {
     socket.write(`HTTP/1.1 ${statusLine}\r\nConnection: close\r\n\r\n`);
@@ -95,7 +115,11 @@ export function attachStreamGateway(httpServer, options = {}) {
 
   const upgradeHandler = (req, socket, head) => {
     const url = new URL(req.url || '/', 'http://localhost');
-    if (url.pathname !== path) return;
+    if (url.pathname !== path) {
+      // Nobody else serves WebSocket upgrades here: refuse instead of leaving the socket hanging open.
+      if (httpServer.listenerCount('upgrade') <= 1) rejectUpgrade(socket, '404 Not Found');
+      return;
+    }
 
     if (!isOriginAllowed(req, allowedOrigins, requireOrigin)) {
       rejectUpgrade(socket, '403 Forbidden');
@@ -132,6 +156,9 @@ export function attachStreamGateway(httpServer, options = {}) {
   httpServer.on('upgrade', upgradeHandler);
 
   wss.on('connection', (ws) => {
+    // Without this, a protocol error on ONE socket (e.g. a frame over maxPayload) is an unhandled 'error'
+    // event that kills the whole server process (found by the stress test). ws closes the socket itself.
+    ws.on('error', (e) => console.error('[ws] socket error:', e instanceof Error ? e.message : e));
     ws._lastActivity = Date.now();
     ws._awaitingPong = false;
     ws.on('pong', () => {
@@ -188,7 +215,13 @@ export function attachStreamGateway(httpServer, options = {}) {
         drainScheduled = false;
         if (closed) return;
         const batch = frameQueue.splice(0, 4);
-        for (const fn of batch) fn();
+        for (const fn of batch) {
+          try {
+            fn();
+          } catch (e) {
+            console.error('[ws] queued frame error:', e instanceof Error ? e.message : e);
+          }
+        }
         if (frameQueue.length) scheduleDrain();
       });
     };
@@ -213,7 +246,7 @@ export function attachStreamGateway(httpServer, options = {}) {
       serverTs: Date.now(),
     });
 
-    ws.on('message', (raw, isBinary) => {
+    const handleMessage = (raw, isBinary) => {
       if (closed) return;
       const rxAt = Date.now();
       ws._lastActivity = rxAt;
@@ -228,9 +261,13 @@ export function attachStreamGateway(httpServer, options = {}) {
 
       let msg;
       try {
-        msg = JSON.parse(raw.toString());
+        msg = sanitizeControl(JSON.parse(raw.toString()));
       } catch {
-        send({ type: 'error', error: 'Invalid JSON control frame', serverTs: rxAt });
+        msg = null;
+      }
+      if (!msg) {
+        // One bad client must never take the server down for everyone (stress test: JSON `null` crashed it).
+        send({ type: 'error', error: 'Invalid control frame', serverTs: rxAt });
         return;
       }
 
@@ -323,6 +360,15 @@ export function attachStreamGateway(httpServer, options = {}) {
           error: msg.detail || 'Simulated upstream ASR failure',
           serverTs: rxAt,
         });
+      }
+    };
+    ws.on('message', (raw, isBinary) => {
+      try {
+        handleMessage(raw, isBinary);
+      } catch (e) {
+        // Defense in depth: a handler bug drops this frame, never the process.
+        console.error('[ws] frame handler error:', e instanceof Error ? e.message : e);
+        send({ type: 'error', error: 'Frame could not be processed', serverTs: Date.now() });
       }
     });
 

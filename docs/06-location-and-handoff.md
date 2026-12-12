@@ -43,3 +43,8 @@ Manual relay is a **structural model, not a measurement**. Assumptions: correcti
 - Dispatch/approve also set the incident-tag location (no more read-back prompt after dispatch); a location confirmed or typed on the tag drives the map until the caller clearly says a newer place.
 - Handoff events are written to the main call record (`[handoff] …`). New call resets map draft/expanded state.
 - Places without a map centre (e.g. Surat, Vadodara) can still be dispatched as "no map pin". Ambiguous/unclear places need "I checked with the caller" before the button works (same rule as voice).
+
+## Dec 12
+- Fix: during live streaming, a caller statement that contradicts a dispatcher-confirmed fact (e.g. "ab saans nahi le rahe" after breathing was confirmed) was not kept as a candidate, so the escalation alert did not appear. Any differing caller value is now kept as a candidate (the confirmed value never changes) and the alert shows.
+- Location roles now understand Devanagari transcripts (एक्सीडेंट, पड़ा, आप कहाँ…), as returned by the speech engine for recorded calls.
+- All 7 demo calls have ElevenLabs voices.

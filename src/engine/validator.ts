@@ -25,7 +25,7 @@ export interface ValidationContext {
 const VALID_FIELDS = new Set<string>(FIELD_KEYS);
 
 const ALLOWED_VALUES: Partial<Record<FieldKey, Set<string>>> = {
-  incident: new Set(['accident', 'cardiac', 'choking', 'labour', 'burn', 'fall', 'other']),
+  incident: new Set(['accident', 'cardiac', 'choking', 'labour', 'burn', 'fall', 'poisoning', 'other']),
   conscious: new Set(['yes', 'no']),
   breathing: new Set(['yes', 'no', 'difficult', 'unknown']),
   bleeding: new Set(['heavy', 'yes', 'no']),

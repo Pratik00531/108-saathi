@@ -181,6 +181,10 @@ function mergeEvidence(
   utteranceId?: string,
 ): { next: FieldState; note: string | null; correction: FieldCorrection | null } {
   const source: EvidenceSource = 'ai_extracted';
+  // Cross-line correction ("sorry, teen log hain"): correct the value the field holds now, if it differs.
+  if (item.correctionOf === '__previous__') {
+    item = field.value && field.value !== item.value ? { ...item, correctionOf: field.value } : { ...item, correctionOf: undefined };
+  }
   // AUD-01: interim ASR hypotheses can never assert 'heard' medical status
   const effectiveCertainty: 'heard' | 'guess' = interim ? 'guess' : item.certainty;
 
@@ -284,11 +288,17 @@ function mergeEvidence(
 
   // AUD-06: Protect ALL dispatcher-confirmed fields against silent overwrite or conflict downgrade
   if (field.confirmedByDispatcher) {
-    if (field.value !== item.value && effectiveCertainty === 'heard') {
+    // Any differing caller value (even a live/unsure one) is kept as a candidate so the escalation watch can
+    // ask the dispatcher to re-check. The confirmed value itself never changes. Interim candidates are
+    // removed again if the utterance is revised (rebuildFieldWithoutUtteranceInterim).
+    if (field.value !== item.value) {
       const candidates = [...new Set([...field.candidates, item.value])].filter((c) => c !== field.value);
       return {
         next: { ...field, evidence, candidates },
-        note: `ALERT: caller later reported ${key} = ${item.value} (dispatcher-confirmed '${field.value}' preserved — review)`,
+        note:
+          effectiveCertainty === 'heard'
+            ? `ALERT: caller later reported ${key} = ${item.value} (dispatcher-confirmed '${field.value}' preserved — review)`
+            : `caller may have said ${key} = ${item.value} (unsure/live; dispatcher-confirmed '${field.value}' preserved — re-check)`,
         correction: null,
       };
     }

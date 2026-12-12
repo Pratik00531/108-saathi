@@ -48,7 +48,7 @@ export interface LocationPicture {
 const CALLER_CUE =
   /\b(main|mai|mein|hum|ham)\b[^,.]{0,40}\b(hoon|hu|hun|hain|khada|khadi|baitha|baithi)\b|\bi\s*am\b|\bi'm\b|\bmera\s*ghar\b|\bmy\s*house\b|(मैं|हम)[^,.।]{0,40}(हूँ|हूं|हु|हैं)|(હું|અમે)[^,.]{0,40}(છું|છીએ)/i;
 const INCIDENT_CUE =
-  /\b(accident|hadsa|haadsa|ghatna|patient|papa|mummy|maa|dada|dadi|bhai|behen|wife|husband|beta|beti|woh|wo|unka|unki|gir|gire|gira|giri|takkar|aag|fire|ho\s*gaya|hua|pada|padi|incident|wahan|vahan)\b|दुर्घटना|हादसा|एक्सीडेंट|पापा|गिर|અકસ્માત|પપ્પા|પડ્યા/i;
+  /\b(accident|hadsa|haadsa|ghatna|patient|papa|mummy|maa|dada|dadi|bhai|behen|wife|husband|beta|beti|woh|wo|unka|unki|gir|gire|gira|giri|takkar|aag|fire|ho\s*gaya|hua|pada|padi|incident|wahan|vahan)\b|दुर्घटना|हादसा|एक्सीडेंट|पापा|मम्मी|भाई|पेशेंट|मरीज|गिर|पड़ा|पड़े|पड़ी|हुआ|वो\s|अकस्मात|અકસ્માત|પપ્પા|પડ્યા|થયો/i;
 const NEGATED_AREA = /([a-zऀ-૿]+(?:\s[a-zऀ-૿]+)?)\s+(nahi|nahin|nai|not|नहीं|નહીં|ના)\b/gi;
 
 function splitClauses(text: string): string[] {
@@ -103,8 +103,8 @@ export function deriveLocations(lines: TranscriptLine[], opts: LocationOptions =
     if (line.speaker === 'dispatcher') {
       withPatientAsked = WITH_PATIENT_Q.test(line.text);
       if (withPatientAsked) continue;
-      if (/patient|mareez|accident|ghatna|kahan\s*hua|jagah\s*kaha|દર્દી|ક્યાં\s*થયું/i.test(line.text)) pendingRole = 'incident';
-      else if (/aap\s*kahan|aap\s*kaha|tame\s*kya|તમે\s*ક્યાં|where\s*are\s*you/i.test(line.text)) pendingRole = 'caller';
+      if (/patient|mareez|accident|ghatna|kahan\s*hua|jagah\s*kaha|एक्सीडेंट|पेशेंट|मरीज|घटना|दर्दी|દર્દી|અકસ્માત|ક્યાં\s*થયું/i.test(line.text)) pendingRole = 'incident';
+      else if (/aap\s*kahan|aap\s*kaha|tame\s*kya|आप\s*कहाँ|आप\s*कहां|તમે\s*ક્યાં|where\s*are\s*you/i.test(line.text)) pendingRole = 'caller';
       continue;
     }
     if (withPatientAsked && YES_ANSWER.test(line.text) && !isUnclear(line)) callerAtScene = true;
