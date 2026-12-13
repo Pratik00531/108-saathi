@@ -81,6 +81,8 @@ export const EMERGENCY_HOSPITALS: EmergencyHospital[] = [
   { name: 'Sri Jayadeva Institute of Cardiology', city: 'Bengaluru', lat: 12.9216, lng: 77.5936, govt: true, specialties: ['cardiac'] },
   { name: 'NIMHANS Emergency & Neuro Trauma', city: 'Bengaluru', lat: 12.9431, lng: 77.5963, govt: true, specialties: ['trauma'] },
   { name: 'Manipal Hospital (Old Airport Rd)', city: 'Bengaluru', lat: 12.9592, lng: 77.6489, govt: false, specialties: ['cardiac', 'trauma', 'general'] },
+  { name: 'Narayana Health City ER (Electronic City)', city: 'Bengaluru', lat: 12.8096, lng: 77.6958, govt: false, specialties: ['cardiac', 'trauma', 'general'] },
+  { name: 'St. John’s Medical College ER (Koramangala)', city: 'Bengaluru', lat: 12.9304, lng: 77.6206, govt: false, specialties: ['trauma', 'burns', 'maternity', 'cardiac', 'general'] },
 
   { name: 'KEM Hospital (Parel) ER', city: 'Mumbai', lat: 19.0024, lng: 72.8415, govt: true, specialties: ['trauma', 'cardiac', 'burns', 'maternity', 'general'] },
   { name: 'Lokmanya Tilak Sion Hospital', city: 'Mumbai', lat: 19.039, lng: 72.8619, govt: true, specialties: ['trauma', 'maternity', 'burns', 'general'] },
@@ -149,6 +151,8 @@ export const AMBULANCE_STANDBY_BASES: AmbulanceStandbyBase[] = [
   { code: 'KA01-ALS-01', tier: 'ALS', baseName: 'Bengaluru City Market 108', city: 'Bengaluru', lat: 12.964, lng: 77.575 },
   { code: 'KA01-BLS-02', tier: 'BLS', baseName: 'Koramangala Sony Signal 108', city: 'Bengaluru', lat: 12.936, lng: 77.626 },
   { code: 'KA01-BLS-03', tier: 'BLS', baseName: 'Indiranagar 100ft Rd 108', city: 'Bengaluru', lat: 12.978, lng: 77.641 },
+  { code: 'KA01-ALS-04', tier: 'ALS', baseName: 'Electronic City Phase-1 108', city: 'Bengaluru', lat: 12.8458, lng: 77.6615 },
+  { code: 'KA01-BLS-04', tier: 'BLS', baseName: 'Electronic City Toll 108', city: 'Bengaluru', lat: 12.8475, lng: 77.6632 },
   { code: 'MH01-ALS-01', tier: 'ALS', baseName: 'Parel KEM 108 Hub', city: 'Mumbai', lat: 19.003, lng: 72.842 },
   { code: 'MH01-BLS-02', tier: 'BLS', baseName: 'Andheri West Station 108', city: 'Mumbai', lat: 19.119, lng: 72.846 },
   { code: 'DL01-ALS-01', tier: 'ALS', baseName: 'AIIMS Ring Road CATS/102', city: 'Delhi', lat: 28.568, lng: 77.211 },

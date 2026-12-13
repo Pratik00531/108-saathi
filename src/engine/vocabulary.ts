@@ -115,12 +115,12 @@ export const AREA_ALIASES: Record<string, string> = Object.fromEntries(
 
 /** Major Indian cities: helps capture landmark phrases alongside spoken street descriptions. */
 export const INDIA_CITIES =
-  'mumbai|bombay|delhi|new\\s*delhi|bengaluru|bangalore|chennai|madras|kolkata|calcutta|hyderabad|secunderabad|pune|surat|vadodara|baroda|rajkot|bhavnagar|jamnagar|gandhinagar|anand|nadiad|bharuch|junagadh|jaipur|jodhpur|udaipur|lucknow|kanpur|varanasi|noida|gurgaon|gurugram|ghaziabad|faridabad|chandigarh|ludhiana|amritsar|indore|bhopal|nagpur|nashik|thane|navi\\s*mumbai|patna|ranchi|bhubaneswar|guwahati|kochi|cochin|thiruvananthapuram|trivandrum|coimbatore|madurai|mysore|mysuru|mangalore|visakhapatnam|vizag|vijayawada|goa|panaji|dehradun|raipur|agra|meerut|srinagar|jammu|shimla';
+  'mumbai|bombay|delhi|new\\s*delhi|bengaluru|bangalore|electronics?\\s*city|whitefield|koramangala|indiranagar|hsr\\s*layout|chennai|madras|kolkata|calcutta|hyderabad|secunderabad|hitec\\s*city|gachibowli|pune|hinjewadi|surat|vadodara|baroda|rajkot|bhavnagar|jamnagar|gandhinagar|anand|nadiad|bharuch|junagadh|jaipur|jodhpur|udaipur|lucknow|kanpur|varanasi|noida|gurgaon|gurugram|cyber\\s*city|ghaziabad|faridabad|chandigarh|ludhiana|amritsar|indore|bhopal|nagpur|nashik|thane|navi\\s*mumbai|patna|ranchi|bhubaneswar|guwahati|kochi|cochin|thiruvananthapuram|trivandrum|coimbatore|madurai|mysore|mysuru|mangalore|visakhapatnam|vizag|vijayawada|goa|panaji|dehradun|raipur|agra|meerut|srinagar|jammu|shimla';
 export const LANDMARK_RE = new RegExp(
   '(\\b(?:' +
     INDIA_CITIES +
-    ')\\b|\\bnear\\b|\\bopposite\\b|ke\\s*paas|ke\\s*saamne|\\bsignal\\b|\\bmetro\\b|gate\\s*(no\\.?|number)?\\s*\\d+|\\d+\\s*(st|nd|rd|th)\\s*(block|cross|main|phase|stage)|sector\\s*\\d+|\\bmall\\b|\\bnaka\\b|' +
-    /(petrol\s*pump|mandir|masjid|school|hospital|bus\s*stand|bus\s*stop|brts|char\s*rasta|chokdi|chowk|circle|society|flyover|station|temple|garden|market|bazaar|gidc|highway|crossing|railway|पेट्रोल\s*पंप|मंदिर|मस्जिद|स्कूल|चार\s*रस्ता|चौराहा|चौकडी|सोसाइटी|सोसायटी|अस्पताल|हॉस्पिटल|बस\s*स्टैंड|हाईवे|પેટ્રોલ\s*પંપ|મંદિર|મસ્જિદ|સ્કૂલ|ચાર\s*રસ્તા|ચોકડી|સોસાયટી|દવાખાન|હોસ્પિટલ|બસ\s*સ્ટેન્ડ|હાઈવે)/.source.slice(1),
+    ')\\b|\\bnear\\b|\\bopposite\\b|\\bbehind\\b|\\bbeside\\b|next\\s*to|in\\s*front\\s*of|ke\\s*paas|ke\\s*saamne|ke\\s*peeche|ke\\s*piche|\\bcampus\\b|tech\\s*park|\\bsignal\\b|\\bmetro\\b|gate\\s*(no\\.?|number)?\\s*\\d+|\\d+\\s*(st|nd|rd|th)\\s*(block|cross|main|phase|stage)|phase\\s*\\d+|sector\\s*\\d+|\\bmall\\b|\\bnaka\\b|' +
+    /(petrol\s*pump|mandir|masjid|school|hospital|bus\s*stand|bus\s*stop|brts|char\s*rasta|chokdi|chowk|circle|society|flyover|station|temple|garden|market|bazaar|gidc|highway|crossing|railway|पेट्रोल\s*पंप|मंदिर|मस्जिद|स्कूल|चार\s*रस्ता|चौराहा|चौकडी|सोसाइटी|सोसायटी|अस्पताल|हॉस्पिटल|बस\s*स्टैंड|हाईवे|પેટ્રોલ\s*પંપ|મંદિર|મસ્જિદ|સ્કૂલ|ચાર\s*રસ્તા|ચોકડી|સોસાયટી|દવાખાન|હોસ્પિટલ|બસ\s*स्टैंड|હાઈવે)/.source.slice(1),
   'gi',
 );
 

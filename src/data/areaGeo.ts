@@ -316,7 +316,7 @@ const PAN_INDIA_ALIASES: Record<string, string[]> = {
   Indiranagar: ['इंदिरानगर'],
   Whitefield: ['व्हाइटफील्ड'],
   'HSR Layout': ['hsr', 'एचएसआर लेआउट'],
-  'Electronic City': ['e-city', 'इलेक्ट्रॉनिक सिटी'],
+  'Electronic City': ['electronics city', 'ecity', 'e-city', 'electronic city phase 1', 'electronic city phase 2', 'electronics city phase 1', 'electronics city phase 2', 'इलेक्ट्रॉनिक सिटी'],
   Jayanagar: ['जयनगर'],
   'BTM Layout': ['btm', 'बीटीएम लेआउट'],
   Marathahalli: ['मराठाहल्ली'],
