@@ -1,7 +1,25 @@
 import { UNCLEAR_CONFIDENCE, type CaseFields, type TranscriptLine } from './types';
 
+export type PatientSeverity = 'critical' | 'serious' | 'stable' | 'unknown';
+
+/** One row per person in a multi-victim call, filled only from what the caller said (never guessed). */
+export interface PatientRow {
+  id: string;
+  /** "Patient 1", with who they are when the caller said it ("Father", "Caller") */
+  label: string;
+  who: string | null;
+  conscious?: 'yes' | 'no';
+  breathing?: 'yes' | 'no';
+  bleeding?: 'heavy' | 'yes' | 'no';
+  severity: PatientSeverity;
+}
+
 export interface MultiVictimSummary {
   total: number;
+  /** Per-person breakdown, worst first. Empty for a single patient. */
+  patients: PatientRow[];
+  /** The caller said they themselves are not hurt ("mujhe kuch nahi hua", "I'm fine"). */
+  callerUnhurt: boolean;
   isMulti: boolean;
   conscious: {
     unconscious: number;
@@ -104,6 +122,16 @@ const SELF_SUBJECT_RE =
 const OTHER_PERSON_RE =
   /\b(?:the\s+other(?:\s+person|\s+one|\s+guy|\s+man|\s+woman)?|another\s+(?:person|one|man|woman)|doosra(?:\s+aadmi|\s+banda|\s+log)?|dusra|ek\s+aur|दूसरा|एक\s*और|બીજો)\b/i;
 
+const ORD_FIRST_RE =
+  /(?:^|\s)(?:उसमें\s*से\s*एक|उनमें\s*से\s*एक|इनमें\s*से\s*एक|पहला|पहले\s*वाले|एक\s*(?:को|का|की|वाला)|unme\s*se\s*ek|usme\s*se\s*ek|inme\s*se\s*ek|pehla|pehle\s*wale|ek\s*(?:ko|ka|ki|wala)|one\s+of\s+them|the\s+first(?:\s+one)?|first\s+one|તેમાંથી\s*એક|એકને)(?=\s|$|[,.।])/i;
+const ORD_SECOND_RE =
+  /(?:^|\s)(?:दूसरा|दूसरे|दूसरी|doosra|doosre|doosri|dusra|dusre|dusri|the\s+other(?:\s+one|\s+person|\s+guy|\s+man|\s+woman)?|second\s+one|બીજો|બીજા|બીજી)(?=\s|$|[,.।])/i;
+const ORD_THIRD_RE = /(?:^|\s)(?:तीसरा|तीसरे|तीसरी|teesra|teesre|tisra|third\s+one|the\s+third|ત્રીજો|ત્રીજા)(?=\s|$|[,.।])/i;
+const HI_PRONOUN_RE =
+  /(?:^|\s)(?:उसका|उसकी|उसको|उसे|उसके|वो|वह|uska|uski|usko|uske|use|woh|wo|tenu|teni|તેનો|તેની|તેને|એનો|એની|એને)(?=\s|$|[,.।])/i;
+const SELF_FINE_RE =
+  /(?:मुझे|मुझको|मेको|मेरे\s*को|mujhe|mujhko|meko|mereko|mane|મને)\s*(?:तो\s*|to\s*)?(?:कुछ|kuch|kai|કંઈ)\s*(?:भी\s*|bhi\s*)?(?:नहीं|nahi|nahin|nathi|નથી)\s*(?:हुआ|hua|thayu|થયું)?|\bi(?:'m|\s+am)\s+(?:fine|ok(?:ay)?|not\s+hurt|unhurt|safe)\b|(?:^|\s)(?:मैं|main|mai|हम)\s+(?:fine|ठीक|theek|thik|safe)(?=\s|$|[,.।])|\bnothing\s+happened\s+to\s+me\b/i;
+
 const PRONOUN_MALE_RE = /(?:^|\b(?:and|but|par|lekin|aur)\s+)he\s+(?:is|isn'?t|was|has|can'?t|won'?t)\b/i;
 const PRONOUN_FEMALE_RE = /(?:^|\b(?:and|but|par|lekin|aur)\s+)she\s+(?:is|isn'?t|was|has|can'?t|won'?t)\b/i;
 
@@ -165,6 +193,7 @@ function analyzeClausesForVictims(texts: string[]) {
   let lastNamedGender: 'male' | 'female' | 'any' = 'any';
   let otherSeq = 0;
   let weAccident = false;
+  let callerUnhurt = false;
 
   // Explicit counted group tallies ("2 people are not awake, 1 is awake")
   let countedUnconscious = 0;
@@ -179,6 +208,16 @@ function analyzeClausesForVictims(texts: string[]) {
     if (WE_ACCIDENT_RE.test(text)) weAccident = true;
     const clauses = splitIntoSubClauses(text);
     for (const cl of clauses) {
+      // "Mujhe kuch nahi hua" / "I'm fine": the caller is not a patient. Never turn this into a vital.
+      if (SELF_FINE_RE.test(cl)) {
+        callerUnhurt = true;
+        people.delete('self');
+        continue;
+      }
+      // "Unme se ek…" with no vital in this clause: remember that "person 1" is now being talked about.
+      const ordFirst = ORD_FIRST_RE.test(cl);
+      const ordSecond = !ordFirst && ORD_SECOND_RE.test(cl);
+      const ordThird = !ordFirst && !ordSecond && ORD_THIRD_RE.test(cl);
       const hasUnconscious = UNCONSCIOUS_CLAUSE_RE.test(cl);
       const hasConscious = !hasUnconscious && CONSCIOUS_CLAUSE_RE.test(cl);
       const hasNotBreathing = NOT_BREATHING_CLAUSE_RE.test(cl);
@@ -222,8 +261,23 @@ function analyzeClausesForVictims(texts: string[]) {
         }
       }
 
+      if (!subjectKey && (ordFirst || ordSecond || ordThird)) {
+        subjectKey = ordFirst ? 'ord_1' : ordSecond ? 'ord_2' : 'ord_3';
+        lastNamedKey = subjectKey;
+        lastNamedGender = 'any';
+        if (!hasAnyVital) {
+          if (!people.has(subjectKey)) people.set(subjectKey, {});
+          continue;
+        }
+      }
+
       if (!subjectKey && OTHER_PERSON_RE.test(cl) && hasAnyVital) {
         subjectKey = `other_${++otherSeq}`;
+      }
+
+      // Hindi/Gujarati pronoun ("uska saans nahi", "उसको बहुत खून") refers to the person just mentioned.
+      if (!subjectKey && hasAnyVital && lastNamedKey && HI_PRONOUN_RE.test(cl)) {
+        subjectKey = lastNamedKey;
       }
 
       if (!subjectKey && SELF_SUBJECT_RE.test(cl)) {
@@ -271,7 +325,7 @@ function analyzeClausesForVictims(texts: string[]) {
   }
 
   // If "we got into an accident" was said and 1 other relative was tracked without explicit self status, caller is person #2
-  if (weAccident && people.size === 1 && !people.has('self')) {
+  if (weAccident && !callerUnhurt && people.size === 1 && !people.has('self')) {
     people.set('self', { conscious: 'yes' });
   }
 
@@ -283,6 +337,7 @@ function analyzeClausesForVictims(texts: string[]) {
 
   return {
     people,
+    callerUnhurt,
     subjectCount: people.size,
     weAccident,
     countedTotal,
@@ -426,10 +481,14 @@ export function deriveMultiVictim(lines: TranscriptLine[], fields: CaseFields): 
   else if (fields.incident.value === 'labour') teamPrep.push('Obstetric/neonatal standby');
   else if (unconscious > 0) teamPrep.push('Neuro/trauma assessment');
 
+  const patients = isMulti ? buildPatientRows(parsed.people, parsed.counted, total, fields) : [];
+
   const hospitalPrepLine = `Hold ${bedParts.join(' + ')}${teamPrep.length ? ` · ${teamPrep.join(', ')}` : ''}`;
 
   return {
     total,
+    patients,
+    callerUnhurt: parsed.callerUnhurt,
     isMulti,
     conscious: {
       unconscious,
@@ -454,4 +513,92 @@ export function deriveMultiVictim(lines: TranscriptLine[], fields: CaseFields): 
     resuscitationBeds,
     traumaOrObsBays,
   };
+}
+
+const WHO_LABEL: Record<string, string> = {
+  self: 'Caller',
+  father: 'Father',
+  mother: 'Mother',
+  wife: 'Wife',
+  husband: 'Husband',
+  brother: 'Brother',
+  sister: 'Sister',
+  son: 'Son',
+  daughter: 'Daughter',
+  grandfather: 'Grandfather',
+  grandmother: 'Grandmother',
+  friend: 'Friend',
+  child: 'Child',
+  driver: 'Driver',
+};
+
+export function severityOf(p: Pick<PatientRow, 'conscious' | 'breathing' | 'bleeding'>): PatientSeverity {
+  if (p.breathing === 'no' || p.conscious === 'no' || p.bleeding === 'heavy') return 'critical';
+  if (p.bleeding === 'yes') return 'serious';
+  if (p.conscious === 'yes' || p.breathing === 'yes' || p.bleeding === 'no') return 'stable';
+  return 'unknown';
+}
+
+const SEV_ORDER: Record<PatientSeverity, number> = { critical: 0, serious: 1, unknown: 2, stable: 3 };
+
+/**
+ * One row per person. Named people ("my father", "the other one") keep what was said about them; counted groups
+ * ("do log behosh hain") and the card's own vitals fill people we have no name for; the rest stay blank (unknown).
+ */
+function buildPatientRows(
+  people: Map<string, PersonVitals>,
+  counted: { unconscious: number; conscious: number; notBreathing: number; breathingOk: number; heavyBleed: number; modBleed: number; noBleed: number },
+  total: number,
+  fields: CaseFields,
+): PatientRow[] {
+  type Draft = PersonVitals & { key: string; who: string | null };
+  const rows: Draft[] = [];
+  for (const [key, v] of people) {
+    const who = WHO_LABEL[key] ?? null;
+    rows.push({ key, who, ...v });
+  }
+  const ensure = <K extends keyof PersonVitals>(field: K, value: NonNullable<PersonVitals[K]>, n: number) => {
+    let have = rows.filter((r) => r[field] === value).length;
+    while (have < n) {
+      const free = rows.find((r) => r[field] === undefined);
+      if (free) (free as PersonVitals)[field] = value;
+      else if (rows.length < Math.max(total, 1)) rows.push({ key: `g_${rows.length}`, who: null, [field]: value } as Draft);
+      else break;
+      have++;
+    }
+  };
+  ensure('conscious', 'no', counted.unconscious);
+  ensure('conscious', 'yes', counted.conscious);
+  ensure('breathing', 'no', counted.notBreathing);
+  ensure('breathing', 'yes', counted.breathingOk);
+  ensure('bleeding', 'heavy', counted.heavyBleed);
+  ensure('bleeding', 'yes', counted.modBleed);
+  ensure('bleeding', 'no', counted.noBleed);
+
+  // The card's single-patient vitals must appear on at least one person.
+  const usable = (k: 'conscious' | 'breathing' | 'bleeding') =>
+    fields[k].status !== 'conflict' && fields[k].status !== 'unknown' ? fields[k].value : null;
+  const c = usable('conscious');
+  if (c === 'no' || c === 'yes') ensure('conscious', c, 1);
+  const b = usable('breathing');
+  if (b === 'no' || b === 'difficult') ensure('breathing', 'no', 1);
+  else if (b === 'yes') ensure('breathing', 'yes', 1);
+  const bl = usable('bleeding');
+  if (bl === 'heavy' || bl === 'yes' || bl === 'no') ensure('bleeding', bl, 1);
+
+  while (rows.length < total) rows.push({ key: `g_${rows.length}`, who: null });
+
+  return rows
+    .slice(0, Math.max(total, rows.length))
+    .map((r) => ({ ...r, severity: severityOf(r) }))
+    .sort((a, b2) => SEV_ORDER[a.severity] - SEV_ORDER[b2.severity])
+    .map((r, i) => ({
+      id: r.key,
+      label: `Patient ${i + 1}`,
+      who: r.who,
+      conscious: r.conscious,
+      breathing: r.breathing,
+      bleeding: r.bleeding,
+      severity: r.severity,
+    }));
 }

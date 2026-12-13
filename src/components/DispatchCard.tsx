@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CaseAction } from '../engine/caseState';
-import type { MultiVictimSummary } from '../engine/multiVictim';
+import type { MultiVictimSummary, PatientRow } from '../engine/multiVictim';
 import {
   FIELD_KEYS,
   type CaseFields,
@@ -79,6 +79,9 @@ export function DispatchCard({
   };
   const filled = FIELD_KEYS.filter((k) => fields[k].value !== null && fields[k].status !== 'unknown').length;
   const hasExtras = Boolean(patientDetails?.summary || symptoms.length);
+  // Several people hurt: awake / breathing / bleeding are per person, so they move into one table under Patients.
+  const perPatient = Boolean(multiVictim?.isMulti && multiVictim.patients.length >= 2);
+  const PER_PATIENT_KEYS: FieldKey[] = ['conscious', 'breathing', 'bleeding'];
 
   return (
     <section className={`tag tri-${urgency}`} aria-label="Incident tag">
@@ -95,7 +98,7 @@ export function DispatchCard({
         </header>
 
         <div className="rows">
-          {FIELD_KEYS.map((k) => {
+          {FIELD_KEYS.filter((k) => !(perPatient && PER_PATIENT_KEYS.includes(k))).map((k) => {
             const f = fields[k];
             const m = mark(f);
             const last = f.evidence[f.evidence.length - 1];
@@ -147,10 +150,10 @@ export function DispatchCard({
                       valueText(k, f.value) || <span className="blank">&nbsp;</span>
                     )}
                   </div>
-                  {k === 'patients' && multiVictim?.isMulti && multiVictim.tagLine && (
+                  {k === 'patients' && perPatient && multiVictim && <PatientTable summary={multiVictim} />}
+                  {k === 'patients' && !perPatient && multiVictim?.isMulti && multiVictim.tagLine && (
                     <div className="victim-split" data-testid="victim-split">
                       <span className="vs-line">{multiVictim.tagLine}</span>
-                      {multiVictim.backupUnitAdvised && <span className="vs-backup">Multi-victim · backup BLS advised</span>}
                     </div>
                   )}
                   {last && (
@@ -247,5 +250,78 @@ export function DispatchCard({
         <span>{URGENCY_TEXT[urgency]}</span>
       </div>
     </section>
+  );
+}
+
+const SEV_TEXT: Record<PatientRow['severity'], string> = {
+  critical: 'Critical',
+  serious: 'Serious',
+  stable: 'Stable',
+  unknown: 'Ask',
+};
+
+function VitalCell({ kind, value }: { kind: 'conscious' | 'breathing' | 'bleeding'; value?: string }) {
+  if (!value) return <td className="pv pv-unknown">? ask</td>;
+  const bad = (kind === 'bleeding' && value === 'heavy') || (kind !== 'bleeding' && value === 'no');
+  const text =
+    kind === 'conscious'
+      ? value === 'yes'
+        ? 'Awake'
+        : 'Not awake'
+      : kind === 'breathing'
+        ? value === 'yes'
+          ? 'Breathing'
+          : 'Not breathing'
+        : value === 'heavy'
+          ? 'Heavy'
+          : value === 'yes'
+            ? 'Some'
+            : 'None';
+  return <td className={`pv ${bad ? 'pv-bad' : value === 'yes' && kind === 'bleeding' ? 'pv-warn' : 'pv-ok'}`}>{text}</td>;
+}
+
+/** One line per person, worst first, so the dispatcher sees who needs ALS and who can wait. */
+function PatientTable({ summary }: { summary: MultiVictimSummary }) {
+  const crit = summary.patients.filter((p) => p.severity === 'critical').length;
+  const unknown = summary.patients.filter((p) => p.severity === 'unknown').length;
+  return (
+    <div className="ptable" data-testid="patient-table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Person</th>
+            <th scope="col">Awake</th>
+            <th scope="col">Breathing</th>
+            <th scope="col">Bleeding</th>
+            <th scope="col">
+              <span className="sr-only">Priority</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {summary.patients.map((p) => (
+            <tr key={p.id} className={`pr pr-${p.severity}`}>
+              <th scope="row">
+                {p.label}
+                {p.who && <small>{p.who}</small>}
+              </th>
+              <VitalCell kind="conscious" value={p.conscious} />
+              <VitalCell kind="breathing" value={p.breathing} />
+              <VitalCell kind="bleeding" value={p.bleeding} />
+              <td>
+                <span className={`psev psev-${p.severity}`}>{SEV_TEXT[p.severity]}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="pt-foot">
+        {crit > 0 && <b>{crit} critical</b>}
+        {crit > 0 && unknown > 0 && ' · '}
+        {unknown > 0 && <span>{unknown} not described yet: ask about them</span>}
+        {summary.callerUnhurt && <span className="pt-caller">Caller says they are not hurt</span>}
+        {summary.backupUnitAdvised && <span className="pt-backup">Send a second ambulance</span>}
+      </p>
+    </div>
   );
 }

@@ -73,7 +73,7 @@ select, input { background: var(--tag); border: 1px solid var(--rule); border-ra
 .icon-btn { padding: 7px 9px; }
 
 /* ---------- desk ---------- */
-.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 0.78fr) minmax(460px, 1.4fr) minmax(320px, 0.95fr); gap: 32px; padding: 18px 28px; align-items: stretch; }
+.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(250px, 0.72fr) minmax(520px, 1.6fr) minmax(320px, 0.88fr); gap: 22px; padding: 18px 28px; align-items: stretch; }
 .col-title { font-size: 15px; font-weight: 600; color: var(--ink-soft); margin-bottom: 10px; }
 .fine { font-size: 13px; color: var(--muted); }
 
@@ -373,7 +373,7 @@ button.big { padding: 10px 16px; font-size: 15px; }
 
 /* middle column: read-back strip above the tag */
 .tag-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.tag-col .tag { flex: 1 1 auto; }
+.tag-col .tag { flex: 0 1 auto; align-self: stretch; width: 100%; }
 .readback { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: #fff7df; border: 1px solid #f2cf94; border-left: 6px solid var(--amber); border-radius: 6px; padding: 8px 12px; animation: arrive 0.3s ease-out; }
 .readback-text { font-size: 17px; font-weight: 700; line-height: 1.3; }
 .readback button { white-space: nowrap; }
@@ -724,7 +724,7 @@ button.big { padding: 10px 16px; font-size: 15px; }
   font-size: 11.5px;
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #eef2ff;
   color: #3730a3;
   border: 1px solid #c7d2fe;
@@ -737,4 +737,97 @@ button.big { padding: 10px 16px; font-size: 15px; }
   background: #ffedd5;
   color: #9a3412;
   border: 1px solid #fed7aa;
+}
+
+/* ── Multi-patient table (one line per person, worst first) ───────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ptable {
+  margin-top: 8px;
+  width: 100%;
+}
+.ptable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ptable thead th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 8px 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ptable tbody th,
+.ptable td {
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid #edf0ee;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.ptable tbody th {
+  font-weight: 700;
+  color: var(--ink);
+  border-left: 4px solid var(--unknown);
+  padding-left: 8px;
+}
+.ptable tbody th small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ptable .pr-critical th { border-left-color: var(--signal); }
+.ptable .pr-serious th { border-left-color: var(--amber); }
+.ptable .pr-stable th { border-left-color: var(--green); }
+.pv { font-weight: 600; }
+.pv-bad { color: var(--signal); }
+.pv-warn { color: #9a6400; }
+.pv-ok { color: var(--green); }
+.pv-unknown { color: var(--unknown); font-weight: 400; font-style: italic; }
+.psev {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.psev-critical { background: var(--signal); color: #fff; }
+.psev-serious { background: #fdecc8; color: #7a4f00; }
+.psev-stable { background: #dcefe3; color: #155a33; }
+.psev-unknown { background: #eef1f0; color: var(--ink-soft); }
+.pt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.pt-foot b { color: var(--signal); }
+.pt-caller { color: var(--green); font-weight: 600; }
+.pt-backup { color: #9a3412; font-weight: 700; }
+
+/* The tag fills its column; with several patients it grows with them and scrolls only past the screen. */
+.tag-col { min-width: 0; }
+.tag-col .tag { max-height: 100%; }
+.ptable { grid-column: 1 / -1; }
+.row-main:has(.ptable) { display: block; }
+.row-main:has(.ptable) .row-label { display: inline-block; margin-right: 10px; }
+.row-main:has(.ptable) .row-value { display: inline-block; }
+@media (max-height: 960px) and (min-width: 1201px) {
+  .ptable table { font-size: 13.5px; }
+  .ptable tbody th, .ptable td { padding-top: 5px; padding-bottom: 5px; }
 }
