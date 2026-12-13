@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CaseAction } from '../engine/caseState';
+import type { MultiVictimSummary } from '../engine/multiVictim';
 import {
   FIELD_KEYS,
   type CaseFields,
@@ -50,6 +51,7 @@ interface Props {
   pendingSuggestions?: EditFeedbackSuggestion[];
   onApproveSuggestion?: (s: EditFeedbackSuggestion) => void;
   onDismissSuggestion?: (id: string) => void;
+  multiVictim?: MultiVictimSummary;
 }
 
 export function DispatchCard({
@@ -63,6 +65,7 @@ export function DispatchCard({
   pendingSuggestions = [],
   onApproveSuggestion,
   onDismissSuggestion,
+  multiVictim,
 }: Props) {
   const [editing, setEditing] = useState<FieldKey | null>(null);
   const [draft, setDraft] = useState('');
@@ -144,6 +147,12 @@ export function DispatchCard({
                       valueText(k, f.value) || <span className="blank">&nbsp;</span>
                     )}
                   </div>
+                  {k === 'patients' && multiVictim?.isMulti && multiVictim.tagLine && (
+                    <div className="victim-split" data-testid="victim-split">
+                      <span className="vs-line">{multiVictim.tagLine}</span>
+                      {multiVictim.backupUnitAdvised && <span className="vs-backup">Multi-victim · backup BLS advised</span>}
+                    </div>
+                  )}
                   {last && (
                     <div className="row-evidence">
                       <q className="row-said">{last.snippet}</q>

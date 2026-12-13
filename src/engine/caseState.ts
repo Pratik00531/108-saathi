@@ -212,6 +212,7 @@ function mergeEvidence(
     source,
     interim,
     utteranceId,
+    selfCallerStatus: item.selfCallerStatus,
   };
   const evidence = [...field.evidence, evEntry];
 
@@ -378,11 +379,50 @@ function mergeEvidence(
       correction: null,
     };
   }
+  if (key === 'patients' && item.inferredPatientFloor && field.value !== null) {
+    const curN = Number(field.value) || 0;
+    const nextN = Number(item.value) || 0;
+    if (nextN <= curN) {
+      return { next: { ...field, evidence }, note: null, correction: null };
+    }
+    return {
+      next: { ...field, value: item.value, status: effectiveCertainty === 'heard' ? 'heard' : field.status, evidence },
+      note: `patients updated to at least ${item.value}`,
+      correction: null,
+    };
+  }
   if (key === 'patients' && effectiveCertainty === 'guess' && field.status === 'guess' && Number(item.value) > Number(field.value)) {
     return { next: { ...field, value: item.value, evidence }, note: `patients may be ${item.value} (guess)`, correction: null };
   }
   if (effectiveCertainty === 'guess') {
     return { next: { ...field, evidence }, note: null, correction: null };
+  }
+  // Multi-victim guard across turns: a caller reporting their OWN status ("I am conscious") must not mask or conflict
+  // with a critical victim's status ("my father is not conscious"), regardless of utterance order.
+  const vitalRank: Partial<Record<FieldKey, string[]>> = {
+    conscious: ['no', 'yes'],
+    breathing: ['no', 'difficult', 'yes'],
+    bleeding: ['heavy', 'yes', 'no'],
+  };
+  const rank = vitalRank[key];
+  if (rank) {
+    const curRank = rank.indexOf(field.value);
+    const newRank = rank.indexOf(item.value);
+    if (item.selfCallerStatus && curRank >= 0 && newRank > curRank) {
+      return {
+        next: { ...field, evidence },
+        note: `caller reported self (${key} = ${item.value}); critical victim status (${field.value}) preserved`,
+        correction: null,
+      };
+    }
+    const onlySelfBefore = field.evidence.length > 0 && field.evidence.every((e) => e.selfCallerStatus);
+    if (onlySelfBefore && !item.selfCallerStatus && curRank >= 0 && newRank >= 0 && newRank < curRank) {
+      return {
+        next: { ...field, value: item.value, status: 'heard', evidence, candidates: [] },
+        note: `${key} = ${item.value} (critical victim overrides caller self-status)`,
+        correction: null,
+      };
+    }
   }
   // Two clear but different finalized statements: flag conflict, keep both, dispatcher decides.
   const candidates = [...new Set([...(field.candidates.length ? field.candidates : [field.value]), item.value])];

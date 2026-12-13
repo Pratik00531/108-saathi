@@ -44,6 +44,7 @@ export interface Evidence {
   source?: EvidenceSource;
   interim?: boolean;
   utteranceId?: string;
+  selfCallerStatus?: boolean;
 }
 
 export interface FieldState {
@@ -127,6 +128,12 @@ export interface Extraction {
   replaceLocation?: boolean;
   landmark?: string;
   symptom?: string;
+  /** True when a vital clause strictly described the caller themselves ("I am conscious") rather than another victim. */
+  selfCallerStatus?: boolean;
+  /** True when multiple victims were described and the worst-victim state won for primary triage. */
+  multiVictimWorst?: boolean;
+  /** True when patient count is a lower-bound inferred from multi-person vital clauses rather than an explicit headcount phrase. */
+  inferredPatientFloor?: boolean;
   patientDetail?: {
     relation?: string;
     ageGroup?: string;

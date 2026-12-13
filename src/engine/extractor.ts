@@ -14,6 +14,7 @@ import {
 } from './lexicon';
 import { collapseParentCities, levenshtein, matchContextualLocations } from './vocabulary';
 import { applyDictionaryReplacements } from './districtDictionary';
+import { inferMultiPersonCountFromLine, isSelfCallerClause } from './multiVictim';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type Lang, type Speaker, type TranscriptLine } from './types';
 
 export { levenshtein };
@@ -185,12 +186,14 @@ function extractFieldsFromClause(text: string, hedged: boolean): Extraction[] {
     if (rule.negValue && isNegatedAfter(text, end)) value = rule.negValue;
 
     const certainty: 'heard' | 'guess' = hedged ? 'guess' : rule.certainty;
+    const isVital = rule.field === 'conscious' || rule.field === 'breathing' || rule.field === 'bleeding';
     results.push({
       field: rule.field,
       value,
       certainty,
       snippet: snippetAround(text, start, end),
       symptom: symptomLabel(rule.field, value),
+      selfCallerStatus: isVital && isSelfCallerClause(text) ? true : undefined,
     });
     done.add(rule.field);
   }
@@ -200,11 +203,30 @@ function extractFieldsFromClause(text: string, hedged: boolean): Extraction[] {
 const CONTRAST_START_RE = /^(par|pr|lekin|magar|but|however|पर|लेकिन|मगर|પણ|પરંતુ)(?=\s|$)/i;
 /** Splits "...behosh ho gaye the par abhi baat kar rahe hain" before the contrast word (keeps it on the next clause). */
 const CONTRAST_SPLIT_RE = /\s+(?=(?:lekin|magar|but|however|लेकिन|मगर|પણ|પરંતુ)\s|(?:par|pr|पर)\s+(?:ab|abhi|अब|अभी|હવે)(?=\s|$))/i;
+/** Splits unpunctuated ASR multi-person run-ons ("my father is not conscious and I am conscious", "I am conscious my father is not conscious"). */
+const SUBJECT_SHIFT_SPLIT_RE =
+  /\s+(?=(?:(?:and|aur|और|અને)\s+)?(?:my\s+(?:father|dad|mother|mom|wife|husband|brother|sister|friend|son|daughter|child)|i\s+am\b|i'm\b|he\s+is\b|she\s+is\b|the\s+other\b|(?:one|two|three|ek|do)\s+(?:person|people|is|are|log)\b))/i;
+
+const VITAL_SEVERITY_ORDER: Partial<Record<FieldKey, string[]>> = {
+  conscious: ['no', 'yes'],
+  breathing: ['no', 'difficult', 'yes'],
+  bleeding: ['heavy', 'yes', 'no'],
+};
+
+function isMoreSevereVital(field: FieldKey, candidate: string, current: string): boolean {
+  const rank = VITAL_SEVERITY_ORDER[field];
+  if (!rank) return false;
+  const ci = rank.indexOf(candidate);
+  const cu = rank.indexOf(current);
+  return ci >= 0 && cu >= 0 && ci < cu;
+}
 
 function extractFieldsClauseAware(text: string): Extraction[] {
+  const multiPerson = inferMultiPersonCountFromLine(text) !== null;
   const clauses = text
     .split(/(?:\.\.\.+|[,.!?\u0964;])+/)
     .flatMap((c) => c.split(CONTRAST_SPLIT_RE))
+    .flatMap((c) => c.split(SUBJECT_SHIFT_SPLIT_RE))
     .map((c) => c.trim())
     .filter(Boolean);
   if (clauses.length <= 1) {
@@ -219,13 +241,19 @@ function extractFieldsClauseAware(text: string): Extraction[] {
   }
   for (const clause of clauses) {
     const clauseHedged = HEDGE_RE.test(clause);
-    // "...behosh ho gaye the, par abhi baat kar rahe hain": a later clause about NOW (or after "par/lekin/but")
-    // describes the patient's present state and overrides an earlier clause for the same field.
-    const overrides = NOW_RE.test(clause) || CONTRAST_START_RE.test(clause);
+    // "...behosh ho gaye the, par abhi baat kar rahe hain": a later clause about NOW (or after "par/lekin/but" for the SAME patient)
+    // describes the patient's present state. When 2+ people are in the line ("my father is not conscious, but I am conscious"),
+    // worst-victim priority applies so a conscious bystander/caller never masks an unconscious victim.
+    const overrides = NOW_RE.test(clause) || (!multiPerson && CONTRAST_START_RE.test(clause));
     for (const ex of extractFieldsFromClause(clause, clauseHedged)) {
       if (!seen.has(ex.field)) {
         seen.add(ex.field);
         out.push(ex);
+      } else if (multiPerson && VITAL_SEVERITY_ORDER[ex.field]) {
+        const i = out.findIndex((o) => o.field === ex.field);
+        if (i >= 0 && isMoreSevereVital(ex.field, ex.value, out[i].value)) {
+          out[i] = { ...ex, selfCallerStatus: false, multiVictimWorst: true };
+        }
       } else if (overrides && ex.field !== 'location' && ex.field !== 'callback') {
         const i = out.findIndex((o) => o.field === ex.field);
         if (i >= 0 && out[i].value !== ex.value && !(out[i].field === 'bleeding' && out[i].value === 'heavy')) out[i] = ex;
@@ -313,12 +341,31 @@ export function summedPatientCount(text: string): number | null {
 export function extractLine(line: TranscriptLine): Extraction[] {
   const out = extractLineInner(line);
   if (line.speaker !== 'caller' || isUnclear(line)) return out;
-  const total = summedPatientCount(normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS)));
-  if (total === null) return out;
-  const prev = out.find((e) => e.field === 'patients');
-  const summed: Extraction = { ...(prev ?? out[0] ?? ({} as Extraction)), field: 'patients', value: String(total), certainty: 'heard' };
-  if (!prev && !out[0]) return out;
-  return [...out.filter((e) => e.field !== 'patients'), summed];
+  const normText = normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS));
+  const total = summedPatientCount(normText);
+  if (total !== null) {
+    const prev = out.find((e) => e.field === 'patients');
+    const summed: Extraction = { ...(prev ?? out[0] ?? ({} as Extraction)), field: 'patients', value: String(total), certainty: 'heard' };
+    if (!prev && !out[0]) return out;
+    return [...out.filter((e) => e.field !== 'patients'), summed];
+  }
+  const multi = inferMultiPersonCountFromLine(normText);
+  if (multi && multi.count >= 2 && !HEDGE_RE.test(normText)) {
+    const prev = out.find((e) => e.field === 'patients');
+    const prevNum = prev ? Number(prev.value) || 0 : 0;
+    if (!prev || prevNum < multi.count) {
+      const snippet = prev?.snippet ?? (normText.length > 80 ? normText.slice(0, 80) + '…' : normText);
+      const nextPatients: Extraction = {
+        field: 'patients',
+        value: String(multi.count),
+        certainty: multi.certainty === 'heard' ? 'heard' : prev?.certainty === 'heard' ? 'heard' : 'guess',
+        inferredPatientFloor: true,
+        snippet,
+      };
+      return [...out.filter((e) => e.field !== 'patients'), nextPatients];
+    }
+  }
+  return out;
 }
 
 function extractLineInner(line: TranscriptLine): Extraction[] {

@@ -30,6 +30,7 @@ import { parseCommand } from './voice/commands';
 import { parseHandoffCommand, parseUnitPreference } from './voice/handoffCommands';
 import { buildDispatchPlan, type UnitTier } from './data/emsFleet';
 import { deriveLocations, sameLocation } from './engine/locationModel';
+import { deriveMultiVictim } from './engine/multiVictim';
 import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } from './engine/handoff';
 import { matchAreas } from './engine/extractor';
 import { HandoffPanel } from './components/HandoffPanel';
@@ -280,6 +281,7 @@ export default function App() {
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
   const ask = useMemo(() => computeAskNext(state, uiLang), [state, uiLang]);
   const suggestions = useMemo(() => matchProtocols(state.fields, LIBRARY, state.rejectedProtocols), [state.fields, state.rejectedProtocols]);
+  const multiVictim = useMemo(() => deriveMultiVictim(state.lines, state.fields), [state.lines, state.fields]);
   const lang = uiLang;
   const level = state.urgencyOverride ?? urgency.level;
 
@@ -662,6 +664,7 @@ export default function App() {
       const g = geoFor(areas[0]);
       const curState = stateRef.current;
       const curUrgency = curState.urgencyOverride ?? computeUrgency(curState.fields).level;
+      const curMulti = deriveMultiVictim(curState.lines, curState.fields);
       const explicitTier = parseUnitPreference(text);
       if (explicitTier) setPreferredUnit(explicitTier);
       const areaPlan = buildDispatchPlan(areas[0], g ? { lat: g.lat, lng: g.lng } : null, curState.fields, curUrgency);
@@ -684,10 +687,14 @@ export default function App() {
           hospitalName: areaPlan.hospital.name,
           hospitalKm: areaPlan.hospital.distanceKm,
           hospitalEtaMin: areaPlan.hospital.etaMin,
+          patientCount: curMulti.total,
+          victimBreakdown: curMulti.tagLine,
+          hospitalPreAlert: curMulti.hospitalPrepLine,
+          backupUnitAdvised: curMulti.backupUnitAdvised,
         },
       });
       setFeedback(
-        `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min): ${areas[0]}${inc.landmark ? ' · ' + inc.landmark : ''} · Nearest ER: ${areaPlan.hospital.name}.`,
+        `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min) & pre-alerted ${areaPlan.hospital.name}: ${areas[0]}${inc.landmark ? ' · ' + inc.landmark : ''}.`,
       );
       return true;
     }
@@ -960,6 +967,7 @@ export default function App() {
       fields={state.fields}
       urgency={level}
       preferredUnit={preferredUnit}
+      multiVictim={multiVictim}
       onSelectUnit={(tier) => {
         setPreferredUnit(tier);
         dispatch({ type: 'AUDIT', actor: 'dispatcher', text: `Selected ${tier} ambulance tier`, at: Date.now() });
@@ -1173,6 +1181,7 @@ export default function App() {
           pendingSuggestions={state.pendingSuggestions}
           onApproveSuggestion={handleApproveSuggestion}
           onDismissSuggestion={handleDismissSuggestion}
+          multiVictim={multiVictim}
         />
         </div>
         <aside className="guide">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocationClaim, LocationPicture } from '../engine/locationModel';
+import type { MultiVictimSummary } from '../engine/multiVictim';
 import type { CaseFields, Urgency } from '../engine/types';
 import { handoffStatus, latestVersion, STATUS_TEXT, type HandoffAction, type HandoffState, type PinVersion } from '../engine/handoff';
 import { buildDispatchPlan, type UnitTier } from '../data/emsFleet';
@@ -395,6 +396,7 @@ export function HandoffPanel({
   urgency,
   preferredUnit = null,
   onSelectUnit,
+  multiVictim,
   compact = false,
 }: {
   compact?: boolean;
@@ -407,6 +409,7 @@ export function HandoffPanel({
   urgency?: Urgency;
   preferredUnit?: UnitTier | null;
   onSelectUnit?: (u: UnitTier) => void;
+  multiVictim?: MultiVictimSummary;
 }) {
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -489,11 +492,15 @@ export function HandoffPanel({
         hospitalName: areaPlan.hospital.name,
         hospitalKm: areaPlan.hospital.distanceKm,
         hospitalEtaMin: areaPlan.hospital.etaMin,
+        patientCount: multiVictim?.total ?? 1,
+        victimBreakdown: multiVictim?.tagLine ?? null,
+        hospitalPreAlert: multiVictim?.hospitalPrepLine,
+        backupUnitAdvised: multiVictim?.backupUnitAdvised ?? false,
       },
     });
     setDraft(null);
     onFeedback(
-      `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min): ${area}${inc.landmark ? ' · ' + inc.landmark : ''} · Nearest ER: ${areaPlan.hospital.name}.`,
+      `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min) & pre-alerted ${areaPlan.hospital.name}: ${area}${inc.landmark ? ' · ' + inc.landmark : ''}.`,
     );
   };
   const approveWith = (area: string) => {
@@ -538,6 +545,9 @@ export function HandoffPanel({
             <p>
               <b>v{crewPin.version}</b> {crewPin.areas.join(' / ')}
               {crewPin.landmark ? ` · ${crewPin.landmark}` : ''}
+              {crewPin.patientCount && crewPin.patientCount > 1
+                ? ` · ${crewPin.patientCount} patients (${crewPin.victimBreakdown ?? 'multi-victim'})`
+                : ''}
             </p>
             <button
               type="button"
@@ -580,6 +590,13 @@ export function HandoffPanel({
           <p className="caller-eta-line">
             <b>Tell caller:</b> “108 {latest.unitType} ambulance ({latest.unitCode}) sent — reaching in ~{latest.etaMin} min. Nearest ER:{' '}
             {latest.hospitalName}.”
+          </p>
+        )}
+        {latest.hospitalName && latest.hospitalPreAlert && (
+          <p className="er-prealert-line" data-testid="er-prealert">
+            <b>ER Pre-Alert → {latest.hospitalName}:</b> {latest.hospitalPreAlert}
+            {latest.patientCount && latest.patientCount > 1 ? ` (${latest.patientCount} patients: ${latest.victimBreakdown})` : ''}
+            {latest.backupUnitAdvised ? ' · Backup BLS advised' : ''}
           </p>
         )}
         {proposalBlock}
@@ -672,7 +689,18 @@ export function HandoffPanel({
           </div>
           <div className="er-hint">
             <b>Nearest ER:</b> {plan.hospital.name} ({plan.hospital.distanceKm.toFixed(1)} km · ~{plan.hospital.etaMin} min from scene)
+            {multiVictim && (
+              <div className="er-prep-sub">
+                <b>Simultaneous ER pre-alert:</b> {multiVictim.hospitalPrepLine}
+                {multiVictim.isMulti && multiVictim.tagLine ? ` (${multiVictim.total} patients: ${multiVictim.tagLine})` : ''}
+              </div>
+            )}
           </div>
+          {multiVictim?.backupUnitAdvised && (
+            <div className="mci-hint">
+              Multi-victim alert ({multiVictim.total} people) — dispatch primary {activeTier} now &amp; stage backup BLS unit
+            </div>
+          )}
         </div>
       )}
 
@@ -680,6 +708,7 @@ export function HandoffPanel({
         <p className="caller-eta-line">
           <b>Dispatched:</b> {latest.unitType} {latest.unitCode} ({latest.baseName}, ~{latest.etaMin} min ETA) · <b>Nearest ER:</b>{' '}
           {latest.hospitalName}
+          {latest.hospitalPreAlert ? ` (${latest.hospitalPreAlert})` : ''}
         </p>
       )}
 

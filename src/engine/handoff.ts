@@ -26,6 +26,10 @@ export interface PinVersion {
   hospitalName?: string;
   hospitalKm?: number;
   hospitalEtaMin?: number;
+  patientCount?: number;
+  victimBreakdown?: string | null;
+  hospitalPreAlert?: string;
+  backupUnitAdvised?: boolean;
 }
 
 export interface CorrectionProposal {
@@ -95,7 +99,18 @@ export function handoffReducer(s: HandoffState, a: HandoffAction): HandoffState 
       const unitNote = v.unitType
         ? ` [${v.unitType}${v.unitCode ? ' ' + v.unitCode : ''}${v.etaMin ? `, ~${v.etaMin} min` : ''}${v.hospitalName ? `, ER: ${v.hospitalName}` : ''}]`
         : '';
-      return deliver({ ...s, versions: [v], log: [...s.log, { at: a.at, text: `Dispatcher sent v1: ${describe(v)}${unitNote}` }] }, a.at);
+      const nextLog: HandoffLogEntry[] = [...s.log, { at: a.at, text: `Dispatcher sent v1: ${describe(v)}${unitNote}` }];
+      if (v.hospitalName && v.hospitalPreAlert) {
+        const ptSummary =
+          v.patientCount && v.patientCount > 1
+            ? ` (${v.patientCount} patients${v.victimBreakdown ? ': ' + v.victimBreakdown : ''})`
+            : '';
+        nextLog.push({
+          at: a.at,
+          text: `ER pre-alert sent to ${v.hospitalName} (simulated): ${v.hospitalPreAlert}${ptSummary}`,
+        });
+      }
+      return deliver({ ...s, versions: [v], log: nextLog }, a.at);
     }
     case 'PROPOSE': {
       const latest = latestVersion(s);
@@ -125,6 +140,10 @@ export function handoffReducer(s: HandoffState, a: HandoffAction): HandoffState 
         hospitalName: latest.hospitalName,
         hospitalKm: latest.hospitalKm,
         hospitalEtaMin: latest.hospitalEtaMin,
+        patientCount: latest.patientCount,
+        victimBreakdown: latest.victimBreakdown,
+        hospitalPreAlert: latest.hospitalPreAlert,
+        backupUnitAdvised: latest.backupUnitAdvised,
       };
       return deliver(
         { ...s, versions: [...s.versions, v], proposal: null, log: [...s.log, { at: a.at, text: `Dispatcher approved v${v.version}: ${describe(v)}` }] },

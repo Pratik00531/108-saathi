@@ -134,6 +134,9 @@ export function validateExtractionPatch(
       replaceLocation: raw.replaceLocation,
       landmark: raw.landmark,
       symptom: raw.symptom,
+      selfCallerStatus: raw.selfCallerStatus,
+      multiVictimWorst: raw.multiVictimWorst,
+      inferredPatientFloor: raw.inferredPatientFloor,
       patientDetail: raw.patientDetail,
     });
   }
