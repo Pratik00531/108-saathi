@@ -301,10 +301,7 @@ function PatientTable({ summary }: { summary: MultiVictimSummary }) {
         <tbody>
           {summary.patients.map((p) => (
             <tr key={p.id} className={`pr pr-${p.severity}`}>
-              <th scope="row">
-                {p.label}
-                {p.who && <small>{p.who}</small>}
-              </th>
+              <th scope="row">{p.label}</th>
               <VitalCell kind="conscious" value={p.conscious} />
               <VitalCell kind="breathing" value={p.breathing} />
               <VitalCell kind="bleeding" value={p.bleeding} />

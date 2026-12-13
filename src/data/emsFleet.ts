@@ -1,4 +1,5 @@
 import { usable } from '../engine/caseState';
+import type { MultiVictimSummary } from '../engine/multiVictim';
 import type { CaseFields, Urgency } from '../engine/types';
 import { geoFor } from './areaGeo';
 
@@ -42,7 +43,11 @@ export interface RecommendedHospital {
 
 export interface DispatchPlan {
   recommendedTier: UnitTier;
+  /** MPDS / 108 EMRI CAD determinant tier (Echo, Delta, Charlie, Bravo, Alpha) */
+  determinant: string;
   reason: string;
+  /** Real 108 golden-hour rule: shown when ALS is recommended but BLS is >=5 min closer for immediate first response */
+  goldenHourNote?: string;
   alsUnit: RecommendedUnit;
   blsUnit: RecommendedUnit;
   hospital: RecommendedHospital;
@@ -188,15 +193,17 @@ export function estimateRoadEtaMin(straightKm: number): number {
 }
 
 /**
- * Deterministic ALS vs BLS recommendation from USABLE (heard or dispatcher-confirmed) facts only.
- * Never escalates on guesses or conflicting statements.
+ * Deterministic 108 EMRI CAD + MPDS (Echo / Delta / Charlie / Bravo / Alpha) ALS vs BLS recommendation
+ * strictly from USABLE (heard or dispatcher-confirmed) facts and multi-casualty triage counts.
+ * Never escalates on single-patient guesses or conflicting statements.
  */
 export function recommendUnitTier(
   fields?: CaseFields,
   effectiveUrgency?: Urgency,
-): { tier: UnitTier; reason: string; desiredSpecialty: ErSpecialty } {
+  multiVictim?: MultiVictimSummary,
+): { tier: UnitTier; determinant: string; reason: string; desiredSpecialty: ErSpecialty } {
   if (!fields) {
-    return { tier: 'BLS', reason: 'Standard 108 response — stretcher & oxygen', desiredSpecialty: 'general' };
+    return { tier: 'BLS', determinant: 'MPDS Alpha', reason: 'Standard 108 response — stretcher & oxygen', desiredSpecialty: 'general' };
   }
 
   const incident = usable(fields.incident);
@@ -211,46 +218,63 @@ export function recommendUnitTier(
         ? 'maternity'
         : incident === 'burn'
           ? 'burns'
-          : incident === 'accident' || incident === 'fall' || bleeding === 'heavy'
+          : incident === 'accident' || incident === 'fall' || bleeding === 'heavy' || (multiVictim?.bleeding.heavy ?? 0) > 0
             ? 'trauma'
             : 'general';
 
-  if (breathing === 'no') {
-    return { tier: 'ALS', reason: 'Not breathing — airway & resuscitation kit', desiredSpecialty };
-  }
-  if (breathing === 'difficult') {
-    return { tier: 'ALS', reason: 'Breathing difficulty — ALS airway & oxygen support', desiredSpecialty };
-  }
-  if (conscious === 'no') {
-    return { tier: 'ALS', reason: 'Unresponsive patient — ALS paramedic & monitor', desiredSpecialty };
-  }
-  if (bleeding === 'heavy') {
-    return { tier: 'ALS', reason: 'Heavy bleeding — IV fluids & shock care', desiredSpecialty };
-  }
-  if (incident === 'cardiac') {
-    return { tier: 'ALS', reason: 'Cardiac emergency — defibrillator & ECG monitor', desiredSpecialty: 'cardiac' };
+  // MPDS Echo: Absent / ineffective breathing or airway obstruction
+  if (breathing === 'no' || (multiVictim && multiVictim.breathing.critical > 0 && breathing !== 'difficult')) {
+    return { tier: 'ALS', determinant: 'MPDS Echo', reason: 'Not breathing — ALS ventilator, airway & CPR kit', desiredSpecialty };
   }
   if (incident === 'choking') {
-    return { tier: 'ALS', reason: 'Airway obstruction — ALS airway intervention', desiredSpecialty };
+    return { tier: 'ALS', determinant: 'MPDS Echo', reason: 'Airway obstruction — ALS airway intervention', desiredSpecialty };
   }
-  if (incident === 'stroke' || incident === 'poisoning' || incident === 'electrocution' || incident === 'drowning') {
-    return { tier: 'ALS', reason: `${incident[0].toUpperCase()}${incident.slice(1)} emergency — ALS life support`, desiredSpecialty };
+
+  // MPDS Delta: Severe respiratory distress, unconsciousness, major hemorrhage/amputation, cardiac, stroke, MCI
+  if (breathing === 'difficult') {
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: 'Respiratory distress — ALS airway & high-flow oxygen', desiredSpecialty };
+  }
+  if (conscious === 'no' || (multiVictim && multiVictim.conscious.unconscious > 0)) {
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: 'Unconscious victim — ALS airway & neuro monitoring', desiredSpecialty };
+  }
+  if (bleeding === 'heavy' || (multiVictim && multiVictim.bleeding.heavy > 0)) {
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: 'Heavy bleeding / major trauma — ALS IV fluids & shock care', desiredSpecialty: 'trauma' };
+  }
+  if (incident === 'cardiac') {
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: 'Cardiac emergency — 12-lead ECG & biphasic defibrillator', desiredSpecialty: 'cardiac' };
+  }
+  if (incident === 'stroke' || incident === 'poisoning' || incident === 'electrocution' || incident === 'drowning' || incident === 'seizure') {
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: `${incident[0].toUpperCase()}${incident.slice(1)} emergency — ALS paramedic care`, desiredSpecialty };
+  }
+  // MPDS Protocol 29/30 Multi-Casualty / Polytrauma Modifier: >=3 trauma casualties with active bleeding or unassessed victims
+  if (
+    multiVictim &&
+    multiVictim.total >= 3 &&
+    (multiVictim.criticalCount > 0 || multiVictim.seriousCount > 0 || (incident === 'accident' && multiVictim.unassessedCount >= 2))
+  ) {
+    return {
+      tier: 'ALS',
+      determinant: 'MPDS Delta-MCI',
+      reason: `Multi-casualty trauma (${multiVictim.total} patients) — primary ALS + backup BLS`,
+      desiredSpecialty: 'trauma',
+    };
   }
   if (effectiveUrgency === 'CRITICAL') {
-    return { tier: 'ALS', reason: 'Critical triage priority — ALS life support', desiredSpecialty };
+    return { tier: 'ALS', determinant: 'MPDS Delta', reason: 'Critical triage priority — ALS life support', desiredSpecialty };
   }
 
+  // MPDS Bravo / Alpha -> BLS
   if (incident === 'labour') {
-    return { tier: 'BLS', reason: 'Maternity kit & stretcher (upgrade to ALS if distress)', desiredSpecialty: 'maternity' };
+    return { tier: 'BLS', determinant: 'MPDS Bravo', reason: 'Maternity delivery kit & EMT transport (ALS if fetal/maternal distress)', desiredSpecialty: 'maternity' };
   }
   if (incident === 'burn') {
-    return { tier: 'BLS', reason: 'Burn dressings, oxygen & sterile transport', desiredSpecialty: 'burns' };
+    return { tier: 'BLS', determinant: 'MPDS Bravo', reason: 'Burn dressings, oxygen & sterile transport', desiredSpecialty: 'burns' };
   }
   if (incident === 'accident' || incident === 'fall' || bleeding === 'yes') {
-    return { tier: 'BLS', reason: 'Trauma splints, oxygen & stretcher transport', desiredSpecialty: 'trauma' };
+    return { tier: 'BLS', determinant: 'MPDS Bravo', reason: 'Conscious & breathing — BLS scoop stretcher, splints & oxygen', desiredSpecialty: 'trauma' };
   }
 
-  return { tier: 'BLS', reason: 'Conscious & stable — BLS oxygen & transport', desiredSpecialty };
+  return { tier: 'BLS', determinant: 'MPDS Alpha', reason: 'Conscious & stable — BLS observation, oxygen & transport', desiredSpecialty };
 }
 
 function closestUnitForTier(lat: number, lng: number, tier: UnitTier, areaName: string): RecommendedUnit {
@@ -331,12 +355,14 @@ export function buildDispatchPlan(
   coords?: { lat: number; lng: number } | null,
   fields?: CaseFields,
   effectiveUrgency?: Urgency,
+  multiVictim?: MultiVictimSummary,
 ): DispatchPlan {
-  const rec = recommendUnitTier(fields, effectiveUrgency);
+  const rec = recommendUnitTier(fields, effectiveUrgency, multiVictim);
   const g = coords ?? geoFor(areaName);
   if (!g) {
     return {
       recommendedTier: rec.tier,
+      determinant: rec.determinant,
       reason: rec.reason,
       alsUnit: {
         code: '108-ALS-LOCAL',
@@ -364,11 +390,20 @@ export function buildDispatchPlan(
     };
   }
 
+  const alsUnit = closestUnitForTier(g.lat, g.lng, 'ALS', areaName);
+  const blsUnit = closestUnitForTier(g.lat, g.lng, 'BLS', areaName);
+  const goldenHourNote =
+    rec.tier === 'ALS' && alsUnit.etaMin - blsUnit.etaMin >= 5
+      ? `108 Golden-Hour rule: BLS (${blsUnit.code}) is ${alsUnit.etaMin - blsUnit.etaMin} min closer for immediate stabilization while ALS intercepts.`
+      : undefined;
+
   return {
     recommendedTier: rec.tier,
+    determinant: rec.determinant,
     reason: rec.reason,
-    alsUnit: closestUnitForTier(g.lat, g.lng, 'ALS', areaName),
-    blsUnit: closestUnitForTier(g.lat, g.lng, 'BLS', areaName),
+    goldenHourNote,
+    alsUnit,
+    blsUnit,
     hospital: closestHospital(g.lat, g.lng, rec.desiredSpecialty, areaName),
   };
 }

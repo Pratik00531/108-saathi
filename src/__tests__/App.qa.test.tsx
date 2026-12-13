@@ -162,7 +162,7 @@ describe('108 Saathi – full UI and safety QA', () => {
     expect(container.querySelector('.u-level')?.textContent).toBe('Serious');
     expect(container.textContent).toContain('Labour / delivery');
     // Defaults to proper English on startup
-    expect(container.querySelector('section.next')?.textContent).toContain('Labour / delivery');
+    expect(container.querySelector('section.sheet')?.textContent).toContain('Labour / delivery');
 
     const langSelect = container.querySelector('select[aria-label="Display language"]') as HTMLSelectElement;
     expect(langSelect.value).toBe('en');
@@ -172,14 +172,14 @@ describe('108 Saathi – full UI and safety QA', () => {
       langSelect.value = 'gu';
       langSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(container.querySelector('section.next')?.textContent).toMatch(/[઀-૿]/);
+    expect(container.querySelector('section.sheet')?.textContent).toMatch(/[઀-૿]/);
 
     // Switch UI language to proper Hindi and verify Devanagari script (no Romanized Hinglish)
     await act(async () => {
       langSelect.value = 'hi';
       langSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(container.querySelector('section.next')?.textContent).toMatch(/[ऀ-ॿ]/);
+    expect(container.querySelector('section.sheet')?.textContent).toMatch(/[ऀ-ॿ]/);
   });
 
   it('English choking: choking card from the English call', async () => {

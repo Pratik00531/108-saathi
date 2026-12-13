@@ -463,8 +463,8 @@ export function HandoffPanel({
   const crewPin = handoff.versions.find((v) => v.version === handoff.crewHasVersion) ?? null;
   const previewArea = inc?.areas[0] ?? picture.caller?.areas[0] ?? picture.unassigned?.areas[0] ?? null;
   const plan = useMemo(
-    () => (previewArea ? buildDispatchPlan(previewArea, draft, fields, urgency) : null),
-    [previewArea, draft, fields, urgency, geoVersion],
+    () => (previewArea ? buildDispatchPlan(previewArea, draft, fields, urgency, multiVictim) : null),
+    [previewArea, draft, fields, urgency, multiVictim, geoVersion],
   );
   const activeTier: UnitTier = preferredUnit ?? plan?.recommendedTier ?? 'BLS';
   const activeUnit = plan ? (activeTier === 'ALS' ? plan.alsUnit : plan.blsUnit) : null;
@@ -472,7 +472,7 @@ export function HandoffPanel({
   const dispatchWith = (area: string) => {
     if (!inc) return;
     const g = geoFor(area);
-    const areaPlan = buildDispatchPlan(area, draft, fields, urgency);
+    const areaPlan = buildDispatchPlan(area, draft, fields, urgency, multiVictim);
     const tier: UnitTier = preferredUnit ?? areaPlan.recommendedTier;
     const unit = tier === 'ALS' ? areaPlan.alsUnit : areaPlan.blsUnit;
     send({
@@ -661,7 +661,9 @@ export function HandoffPanel({
       {!latest && plan && activeUnit && (
         <div className="dispatch-plan" aria-label="Ambulance and nearest hospital recommendation">
           <div className="plan-head">
-            <span className={`tier-badge ${plan.recommendedTier.toLowerCase()}`}>{plan.recommendedTier} recommended</span>
+            <span className={`tier-badge ${plan.recommendedTier.toLowerCase()}`}>
+              {plan.recommendedTier} recommended · {plan.determinant}
+            </span>
             <span className="plan-reason">{plan.reason}</span>
           </div>
           <div className="unit-choices" role="radiogroup" aria-label="Select ambulance tier">
@@ -696,6 +698,7 @@ export function HandoffPanel({
               </div>
             )}
           </div>
+          {plan.goldenHourNote && <div className="mci-hint">{plan.goldenHourNote}</div>}
           {multiVictim?.backupUnitAdvised && (
             <div className="mci-hint">
               Multi-victim alert ({multiVictim.total} people) — dispatch primary {activeTier} now &amp; stage backup BLS unit

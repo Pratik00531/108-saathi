@@ -146,17 +146,17 @@ describe('108 Saathi – care first', () => {
     vi.unstubAllGlobals();
   });
 
-  it('choking call: first aid sits above the map and shows the line to read now', async () => {
+  it('choking call: first aid is offered after dispatch/triage and shows the line to read now on confirm', async () => {
     await act(async () => button(container, 'choking').click());
     for (let i = 0; i < 45; i++) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
     }
-    // First aid is offered in the next-action bar, above everything else on screen.
-    const next = container.querySelector('section.next')!;
-    expect(next.textContent).toMatch(/Choking/i);
-    expect(next.textContent).toContain('Read to caller');
+    expect(container.querySelector('section.next')).toBeNull();
+    const sheet = container.querySelector('section.sheet')!;
+    expect(sheet.textContent).toMatch(/Choking/i);
+    expect(sheet.textContent).toContain('Confirm and read to caller');
     const input = container.querySelector('.cmd-field input') as HTMLInputElement;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;

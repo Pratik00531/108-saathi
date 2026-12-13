@@ -270,6 +270,7 @@ describe('speech-engine output quirks', () => {
     expect(feed('Saans le chhe pan dukhavo bau chhe').fields.breathing.value).toBe('yes');
     const loc = feed('Naroda में petrol pump के पीछे राम मंदिर वाली गली').fields.location.value!;
     expect(loc).toContain('Naroda');
-    expect(loc).toContain('राम मंदिर वाली गली');
+    expect(loc).toContain('Ram Mandir Lane');
+    expect(loc).not.toMatch(/[\u0900-\u097F]/);
   });
 });

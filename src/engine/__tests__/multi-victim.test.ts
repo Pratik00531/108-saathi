@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { caseReducer, initialCase } from '../caseState';
+import { computeUrgency } from '../decisions';
+import { deriveLocations } from '../locationModel';
 import { deriveMultiVictim } from '../multiVictim';
 import { buildDispatchPlan } from '../../data/emsFleet';
 import { handoffReducer, initialHandoff } from '../handoff';
@@ -119,5 +121,61 @@ describe('Multi-victim triage & simultaneous Hospital ER Pre-Alert', () => {
     });
     expect(h.log.some((e) => e.text.includes('Dispatcher sent v1: Naroda'))).toBe(true);
     expect(h.log.some((e) => e.text.includes('ER pre-alert sent to Civil Hospital Asarwa'))).toBe(true);
+  });
+
+  it('exact 4-person mixed Hindi+English live call: no 4-vs-2 conflict, severed leg = ALS/CRITICAL, English-only location', () => {
+    const s = feed(
+      'Hello. So मेरा accident हो गया है और मेरे साथ चार लोग थे',
+      'चारों में से दो लोग तो हाँ थोड़े होश में है but थोड़ा bleeding है और एक का पैर कट चुका है।',
+      'और बाकी सब। बाकी जो दो लोग हैं वो breathing है उसकी',
+      'और हमारा location कुछ ये वाला है कि हम ये Bangalore में, अ, ये electronic city के ये Vip-Wipro',
+      'या उसमें scalar का जो नया campus है scalar का उसके पीछे।',
+    );
+
+    // 1. No fake conflict between "चार लोग" and subset "दो लोग"
+    expect(s.fields.patients.value).toBe('4');
+    expect(s.fields.patients.status).toBe('heard');
+
+    // 2. Severed leg ("पैर कट चुका है") -> heavy bleeding -> CRITICAL urgency -> ALS (MPDS Delta)
+    expect(s.fields.bleeding.value).toBe('heavy');
+    expect(s.fields.breathing.value).toBe('yes');
+    const urg = computeUrgency(s.fields).level;
+    expect(urg).toBe('CRITICAL');
+
+    const mv = deriveMultiVictim(s.lines, s.fields);
+    expect(mv.total).toBe(4);
+    expect(mv.patients).toHaveLength(4);
+    expect(mv.patients[0].severity).toBe('critical');
+    expect(mv.patients[0].bleeding).toBe('heavy');
+    expect(mv.patients.filter((p) => p.conscious === 'yes' && p.bleeding === 'yes')).toHaveLength(2);
+    expect(mv.patients.filter((p) => p.breathing === 'yes')).toHaveLength(2);
+
+    const plan = buildDispatchPlan('Electronic City', null, s.fields, urg, mv);
+    expect(plan.recommendedTier).toBe('ALS');
+    expect(plan.determinant).toContain('MPDS');
+
+    // 3. Location on Incident Tag is 100% clean English entities (no Devanagari filler)
+    const loc = s.fields.location.value ?? '';
+    expect(loc).not.toMatch(/[\u0900-\u097F]/);
+    expect(loc).toContain('Electronic City');
+    expect(loc).toContain('Bengaluru');
+    expect(loc).toContain('Wipro');
+    expect(loc).toMatch(/Scaler/i);
+    expect(loc).toMatch(/behind/i);
+
+    // 4. Caller was in the accident -> locationModel assigns Electronic City directly to incident scene
+    const pic = deriveLocations(s.lines);
+    expect(pic.incident?.areas).toContain('Electronic City');
+  });
+
+  it('collective all-patient statements ("चारों होश में हैं, सब सांस ले रहे हैं, किसी को खून नहीं") fill all 4 rows and recommend BLS', () => {
+    const s = feed('हम चार लोग हैं। चारों होश में हैं, सब सांस ले रहे हैं, किसी को खून नहीं निकल रहा।');
+    const mv = deriveMultiVictim(s.lines, s.fields);
+    expect(mv.patients).toHaveLength(4);
+    expect(mv.patients.every((p) => p.conscious === 'yes' && p.breathing === 'yes' && p.bleeding === 'no')).toBe(true);
+    expect(mv.patients.every((p) => p.severity === 'stable')).toBe(true);
+
+    const plan = buildDispatchPlan('Electronic City', null, s.fields, computeUrgency(s.fields).level, mv);
+    expect(plan.recommendedTier).toBe('BLS');
   });
 });

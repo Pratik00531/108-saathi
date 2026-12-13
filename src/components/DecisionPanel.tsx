@@ -124,7 +124,8 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
         <div className="offer" key={top.id}>
           <Icon name={PROTOCOL_ICON[top.id] ?? 'incident'} size={44} />
           <div>
-            <p className="offer-title">{top.title.en}</p>
+            <p className="offer-title">{top.title[l]}</p>
+            {l !== 'en' && <p className="fine">{top.title.en}</p>}
             <p className="fine">Matches the confirmed facts: {Object.keys(top.requiredTriggers).map((k) => FIELD_LABELS[k as keyof typeof FIELD_LABELS].toLowerCase()).join(', ')}.</p>
             <div className="offer-actions">
               <button className="primary" onClick={() => dispatch({ type: 'CONFIRM_PROTOCOL', id: top.id })}>

@@ -13,6 +13,7 @@ import {
   HEAVY_BLEED_ACROSS_RE,
 } from './lexicon';
 import { collapseParentCities, levenshtein, matchContextualLocations } from './vocabulary';
+import { matchIndiaPlaces } from '../data/areaGeo';
 import { applyDictionaryReplacements } from './districtDictionary';
 import { inferMultiPersonCountFromLine, isSelfCallerClause } from './multiVictim';
 import { UNCLEAR_CONFIDENCE, type Extraction, type FieldKey, type Lang, type Speaker, type TranscriptLine } from './types';
@@ -92,15 +93,67 @@ export function matchAreas(rawText: string): string[] {
   return collapseParentCities([...new Set([...ctx.areas, ...ctx.hospitals])]);
 }
 
-const LANDMARK_NOISE = new Set(['bhaiya', 'bhai', 'sir', 'madam', 'didi', 'ji', 'arre', 'please', 'jaldi', 'hello', 'haan', 'ha', 'truck', 'bike', 'car', 'bus', 'auto']);
+const LANDMARK_NOISE = new Set([
+  'bhaiya', 'bhai', 'sir', 'madam', 'didi', 'ji', 'arre', 'please', 'jaldi', 'hello', 'haan', 'ha',
+  'truck', 'bike', 'car', 'bus', 'auto', 'uh', 'um', 'so', 'currently', 'basically', 'this', 'that',
+  'our', 'my', 'we', 'are', 'is', 'was', 'were', 'at', 'the', 'a', 'an', 'location', 'hamara', 'humara',
+  'kuch', 'ye', 'yeh', 'wala', 'wali', 'jo', 'usme', 'uske', 'uska', 'ki', 'ka', 'ya', 'aur', 'and', 'or',
+]);
+
+/** Translates Indic landmark nouns/prepositions to English and strips Devanagari/Gujarati conversational filler. */
+function normalizeChunkToEnglishLandmark(rawChunk: string): { cleaned: string; hadIndicScript: boolean } {
+  const hadIndicScript = /[\u0900-\u097F\u0A80-\u0AFF]/.test(rawChunk);
+  let s = rawChunk
+    // Fix common ASR stutters ("Vip-Wipro" -> "Wipro") & brand spellings ("scalar" -> "Scaler")
+    .replace(/\b([a-z]{2,4})-(\1[a-z]{2,})\b/gi, '$2')
+    .replace(/\bscalar\b/gi, 'Scaler')
+    // Multi-word Indic landmark phrases -> clean English
+    .replace(/पेट्रोल\s*पंप|પેટ્રોલ\s*પંપ/g, ' Petrol Pump ')
+    .replace(/राम\s*मंदिर|રામ\s*મંદિર/g, ' Ram Mandir ')
+    .replace(/हनुमान\s*मंदिर|હનુમાન\s*મંદિર/g, ' Hanuman Mandir ')
+    .replace(/गणेश\s*मंदिर|ગણેશ\s*મંદિર/g, ' Ganesh Mandir ')
+    .replace(/शिव\s*मंदिर|શિવ\s*મંદિર/g, ' Shiv Mandir ')
+    .replace(/गायत्री\s*मंदिर|ગાયત્રી\s*મંદિર/g, ' Gayatri Mandir ')
+    .replace(/मंदिर|મંદિર/g, ' Mandir ')
+    .replace(/मस्जिद|મસ્જિદ/g, ' Masjid ')
+    .replace(/अस्पताल|हॉस्पिटल|दवाखान\S*|હોસ્પિટલ|દવાખાન\S*/g, ' Hospital ')
+    .replace(/बस\s*स्टैंड|बस\s*स्टॉप|બસ\s*સ્ટેન્ડ/g, ' Bus Stand ')
+    .replace(/रेलवे\s*स्टेशन|स्टेशन|રેલવે\s*સ્ટેશન|સ્ટેશન/g, ' Station ')
+    .replace(/चार\s*रस्ता|चौराहा|चौकडी|चौक|ચાર\s*રસ્તા|ચોકડી/g, ' Char Rasta ')
+    .replace(/सोसाइटी|सोसायटी|સોસાયટી/g, ' Society ')
+    .replace(/स्कूल|સ્કૂલ/g, ' School ')
+    .replace(/हाईवे|હાઈवे|હાઈવે/g, ' Highway ')
+    .replace(/फ्लाईओवर|पुल/g, ' Flyover ')
+    .replace(/गली|शेरी|શેરી/g, ' Lane ')
+    .replace(/गेट(?:\s*नंबर)?/g, ' Gate ')
+    .replace(/के\s*पीछे|पीछे|પાછળ/g, ' behind ')
+    .replace(/के\s*सामने|सामने|સામે/g, ' opposite ')
+    .replace(/के\s*पास|पास\s*में|पास|પાસે|નજીક/g, ' near ')
+    .replace(/\b(?:नया|नई|नये)\b|નવું|નવા/g, ' New ');
+
+  // Replace any Indic-script city/locality names with their canonical English names before stripping Indic filler
+  for (const place of [...matchIndiaPlaces(rawChunk), ...matchAreas(rawChunk)]) {
+    if (hadIndicScript && !new RegExp(`\\b${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(s)) {
+      s = `${place} ${s}`;
+    }
+  }
+
+  if (hadIndicScript) {
+    // Remove all remaining Devanagari / Gujarati conversational grammar words ("कि हम ये का जो है उसमें उसके")
+    s = s.replace(/[\u0900-\u097F\u0A80-\u0AFF]+/g, ' ');
+  }
+  s = s.replace(/\s+/g, ' ').trim();
+  return { cleaned: s, hadIndicScript };
+}
 
 export function extractLandmarks(text: string): string[] {
   const out: string[] = [];
-  for (const chunk of text.split(/[,.…!?]/)) {
+  for (const rawChunk of text.split(/[,.…!?।;]/)) {
+    const { cleaned: chunk, hadIndicScript } = normalizeChunkToEnglishLandmark(rawChunk);
+    if (!chunk) continue;
     LANDMARK_RE.lastIndex = 0;
     if (!LANDMARK_RE.test(chunk)) continue;
     // Keep a short window around the landmark word ("GIDC gate number do ke saamne"), not the whole clause
-    // ("Bhaiya GIDC gate ... truck ne bike walon ko"): callers wrap landmarks in greetings and the story.
     const all = chunk.trim().split(/\s+/);
     const hits = [...chunk.matchAll(new RegExp(LANDMARK_RE.source, 'gi'))];
     let from = 0;
@@ -114,11 +167,29 @@ export function extractLandmarks(text: string): string[] {
     }
     const words = all
       .slice(from, to)
-      .filter((w) => matchAreas(w).length === 0 && !AREA_STOP.has(w.toLowerCase()) && !LANDMARK_NOISE.has(w.toLowerCase()) && !/છીએ|છે|hain|hai$/i.test(w));
+      .filter((w) => {
+        const cleanW = w.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
+        if (!cleanW) return false;
+        if (matchAreas(cleanW).length > 0) return false;
+        // When Indic filler was cleaned, also avoid duplicating canonical India places already extracted
+        if (hadIndicScript && matchIndiaPlaces(cleanW).length > 0) return false;
+        if (AREA_STOP.has(cleanW.toLowerCase()) || LANDMARK_NOISE.has(cleanW.toLowerCase())) return false;
+        if (/^(?:hain|hai)$/i.test(cleanW)) return false;
+        return true;
+      });
     // Trailing story words after the landmark phrase ("... ke saamne truck ne") are dropped at the first verb-ish word.
     const stop = words.findIndex((w, i) => i > 0 && /^(ne|ko|wala|walon|walo|maar|maara|gira|gir|pada|pade|padi|hua|ho)$/i.test(w));
-    const kept = stop > 0 ? words.slice(0, stop) : words;
-    if (kept.length) out.push(kept.slice(0, 8).join(' '));
+    const sliced = stop > 0 ? words.slice(0, stop) : words;
+    // Deduplicate repeated words inside the same landmark phrase ("Scaler New campus Scaler behind" -> "Scaler New campus behind")
+    const deduped: string[] = [];
+    const seenLower = new Set<string>();
+    for (const w of sliced) {
+      const lw = w.toLowerCase();
+      if (hadIndicScript && seenLower.has(lw)) continue;
+      seenLower.add(lw);
+      deduped.push(w);
+    }
+    if (deduped.length) out.push(deduped.slice(0, 7).join(' '));
   }
   return out;
 }
@@ -278,11 +349,17 @@ function stripNegatedPlacePrefix(text: string): { cleaned: string; negatedPlaces
 
 function extractLocationFromClause(text: string): { value: string; landmark?: string; ambiguous: boolean; areas: string[] } | null {
   const ctx = matchContextualLocations(text);
-  const areas = matchAreas(text);
+  const hadIndic = /[\u0900-\u097F\u0A80-\u0AFF]/.test(text);
+  const rawAreas = matchAreas(text);
+  // Include Pan-India canonical English place names whenever Indic script is mixed or matchAreas has no hit
+  const indiaPlaces = hadIndic ? collapseParentCities([...new Set([...rawAreas, ...matchIndiaPlaces(text)])]) : rawAreas;
+  // Also preserve explicit parent metro name in English when spoken alongside its locality in mixed speech ("Bangalore ... electronic city")
+  const explicitCities = hadIndic ? matchIndiaPlaces(text).filter((c) => !indiaPlaces.includes(c)) : [];
+  const areas = [...indiaPlaces, ...explicitCities];
   const landmarks = extractLandmarks(text);
   const landmarkStr = landmarks.length ? landmarks.join(' · ') : undefined;
 
-  if (ctx.ambiguous.length && areas.length === ctx.ambiguous[0].candidates.length) {
+  if (ctx.ambiguous.length && rawAreas.length === ctx.ambiguous[0].candidates.length) {
     return {
       value: `${ctx.ambiguous[0].candidates.join(' / ')} (uncertain)${landmarkStr ? ' · ' + landmarkStr : ''}`,
       landmark: landmarkStr,
@@ -291,8 +368,9 @@ function extractLocationFromClause(text: string): { value: string; landmark?: st
     };
   }
   if (areas.length || landmarks.length) {
+    const parts = [...new Set([...areas, ...landmarks])];
     return {
-      value: [...areas, ...landmarks].join(' · '),
+      value: parts.join(' · '),
       landmark: landmarkStr,
       ambiguous: ctx.ambiguous.length > 0,
       areas,
@@ -338,10 +416,17 @@ export function summedPatientCount(text: string): number | null {
   return total >= 2 && total <= 20 ? total : null;
 }
 
+/** Subset phrases ("चारों में से दो लोग", "बाकी जो दो लोग", "out of 4 two people") describe a subgroup, never total headcount. */
+const SUBSET_PATIENT_QUALIFIER_RE =
+  /में\s*से|\bme(?:in)?\s*se\b|\bout\s+of\b|(?:^|[\s,.।])(?:बाकी|baki|baaki|remaining|other)\s*(?:जो\s*|jo\s*|के\s*)?(?:1|2|3|4|एक|दो|तीन|चार|ek|do|teen|one|two|three)(?=$|[\s,.।])|માંથી|બાકી(?:ના)?/i;
+
 export function extractLine(line: TranscriptLine): Extraction[] {
-  const out = extractLineInner(line);
+  let out = extractLineInner(line);
   if (line.speaker !== 'caller' || isUnclear(line)) return out;
   const normText = normalise(String(line.text ?? '').slice(0, MAX_LINE_CHARS));
+  if (SUBSET_PATIENT_QUALIFIER_RE.test(normText)) {
+    out = out.map((e) => (e.field === 'patients' ? { ...e, inferredPatientFloor: true } : e));
+  }
   const total = summedPatientCount(normText);
   if (total !== null) {
     const prev = out.find((e) => e.field === 'patients');

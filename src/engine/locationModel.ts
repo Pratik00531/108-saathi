@@ -87,6 +87,9 @@ function roleOf(clause: string, fullLine: string): LocationRole {
 
 const WITH_PATIENT_Q = /(patient|mareez|unke|unki|uske|dard\w*)\s*(ke\s*)?(saath|sath|paas|pass)|with\s*(the\s*)?patient|at\s*the\s*scene|(દર્દી|એમની)\s*સાથે/i;
 const YES_ANSWER = /^\s*(haan|han|ha|ji|jee|yes|yeah|haanji|હા|हाँ|हां)\b|\b(saath|sath)\s*(mein\s*)?(hi\s*)?(hoon|hu|hun|hain)\b|સાથે\s*(જ\s*)?છ/i;
+/** When the caller says THEY had the accident ("मेरा accident हो गया", "मेरे साथ चार लोग थे", "we got into an accident"), their location IS the scene. */
+const CALLER_IN_INCIDENT_RE =
+  /\b(?:mera|humara|hamara|my|our)\s+accident\b|मेरा\s*(?:एक्सीडेंट|accident)|हमारा\s*(?:एक्सीडेंट|accident)|અમારો\s*અકસ્માત|મારો\s*અકસ્માત|\b(?:we\s+(?:got\s+into|had|met\s+with)|i\s+(?:have\s+)?(?:been\s+)?(?:got\s+into|had))\s+(?:an?\s+)?(?:accident|crash)\b|मेरे\s*साथ\s*(?:\S+\s+)?(?:लोग|दोस्त|पापा|मम्मी)/i;
 
 export interface LocationOptions {
   /** Dispatcher confirmed (button or voice) that the caller is with the patient. */
@@ -112,6 +115,7 @@ export function deriveLocations(lines: TranscriptLine[], opts: LocationOptions =
       continue;
     }
     if (withPatientAsked && YES_ANSWER.test(line.text) && !isUnclear(line)) callerAtScene = true;
+    if (!isUnclear(line) && CALLER_IN_INCIDENT_RE.test(line.text)) callerAtScene = true;
     withPatientAsked = false;
     const unclear = isUnclear(line);
       for (const clause of splitClauses(line.text)) {

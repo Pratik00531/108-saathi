@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { caseReducer, initialCase } from './engine/caseState';
-import { computeAskNext, computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
+import { computeUrgency, detectEscalation, matchProtocols } from './engine/decisions';
 import { StreamingIntelligenceSession } from './engine/streamingPipeline';
 import {
   addCustomDictionaryEntry,
@@ -34,7 +34,7 @@ import { deriveMultiVictim } from './engine/multiVictim';
 import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } from './engine/handoff';
 import { matchAreas } from './engine/extractor';
 import { HandoffPanel } from './components/HandoffPanel';
-import { NextAction, ReadBack } from './components/NextAction';
+import { ReadBack } from './components/NextAction';
 import { PhonePanel } from './components/PhonePanel';
 import { RecentIncidents } from './components/RecentIncidents';
 import { matchIncident, type IncidentRecord } from './engine/cluster';
@@ -279,7 +279,6 @@ export default function App() {
   }, [state.lines]);
 
   const urgency = useMemo(() => computeUrgency(state.fields), [state.fields]);
-  const ask = useMemo(() => computeAskNext(state, uiLang), [state, uiLang]);
   const suggestions = useMemo(() => matchProtocols(state.fields, LIBRARY, state.rejectedProtocols), [state.fields, state.rejectedProtocols]);
   const multiVictim = useMemo(() => deriveMultiVictim(state.lines, state.fields), [state.lines, state.fields]);
   const lang = uiLang;
@@ -667,7 +666,7 @@ export default function App() {
       const curMulti = deriveMultiVictim(curState.lines, curState.fields);
       const explicitTier = parseUnitPreference(text);
       if (explicitTier) setPreferredUnit(explicitTier);
-      const areaPlan = buildDispatchPlan(areas[0], g ? { lat: g.lat, lng: g.lng } : null, curState.fields, curUrgency);
+      const areaPlan = buildDispatchPlan(areas[0], g ? { lat: g.lat, lng: g.lng } : null, curState.fields, curUrgency, curMulti);
       const tier: UnitTier = explicitTier ?? preferredUnitRef.current ?? areaPlan.recommendedTier;
       const unit = tier === 'ALS' ? areaPlan.alsUnit : areaPlan.blsUnit;
       sendHandoff({
@@ -801,9 +800,7 @@ export default function App() {
     : null;
 
   const dispatched = Boolean(latestVersion(handoff));
-  // Patient care comes first as soon as a first-aid card fits or is being read.
   const escalation = detectEscalation(state, LIBRARY, lang);
-  const careFirst = Boolean(state.activeProtocol || escalation);
 
   // ---- same incident across calls + landmark memory ----
   const callerText = state.lines
@@ -952,7 +949,6 @@ export default function App() {
     fetch(`/api/dictionary/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
   };
 
-  const activeCard = state.activeProtocol ? LIBRARY.find((c) => c.id === state.activeProtocol!.id) ?? null : null;
   const protocolPanel = (
     <ProtocolPanel state={state} suggestions={suggestions} library={LIBRARY} lang={lang} urgency={level} dispatch={dispatch} escalation={escalation} />
   );
@@ -1145,24 +1141,16 @@ export default function App() {
 
       {phone && <PhonePanel code={phone.code} baseUrl={phoneBaseUrl} phone={phone.status} onStop={stopAll} />}
 
-      <NextAction
-        state={state}
-        lang={lang}
-        level={level}
-        escalation={escalation}
-        suggestion={suggestions[0] ?? null}
-        active={activeCard}
-        ask={ask}
-        picture={picture}
-        dispatched={dispatched}
-        sameIncident={sameIncident}
-        recall={recall}
-        dispatch={dispatch}
-        onLink={linkSame}
-        onNotSame={notSameIncident}
-        onUseRecall={useRecall}
-        onDispatch={() => runHandoffCommand('dispatch')}
-      />
+      {sameIncident && (
+        <div className="same-incident-strip" role="status">
+          <span>
+            <b>Same incident as #{sameIncident.record.id}?</b>{' '}
+            {[sameIncident.record.areas.join(' / '), sameIncident.record.landmark].filter(Boolean).join(' · ')}
+          </span>
+          <button className="primary" onClick={linkSame}>Yes, link call</button>
+          <button onClick={notSameIncident}>Different</button>
+        </div>
+      )}
 
       <main className="desk">
         <Transcript lines={state.lines} live={live} onPlayDemo={() => playDemo()} demoTitle={DEMO_CALLS.find((c) => c.id === demoId)!.title} />
@@ -1185,12 +1173,10 @@ export default function App() {
         />
         </div>
         <aside className="guide">
-          {/* After dispatch the location is a one-line strip on top; before dispatch the map sits under first aid. */}
-          {dispatched && handoffPanel}
-          {careFirst && protocolPanel}
-          {!dispatched && handoffPanel}
-          <RecentIncidents incidents={incidents} currentId={callId} linkedTo={linkedTo} now={now} />
+          {handoffPanel}
           <UrgencyBanner auto={urgency} override={state.urgencyOverride} dispatch={dispatch} />
+          {protocolPanel}
+          <RecentIncidents incidents={incidents} currentId={callId} linkedTo={linkedTo} now={now} />
         </aside>
       </main>
 
