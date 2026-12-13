@@ -6,14 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "dev:ui": "vite",
+    "dev:debug": "node scripts/dev.mjs --debug-audio",
     "build": "tsc --noEmit && vite build",
     "start": "node server.mjs",
     "test": "vitest run",
-    "benchmark": "node scripts/benchmark.mjs",
-    "audit:benchmark": "node scripts/audit-benchmark.mjs",
-    "dev:ui": "vite",
-    "eval:handoff": "vite-node scripts/handoff-eval.ts",
-    "dev:debug": "node scripts/dev.mjs --debug-audio",
     "phone": "node scripts/phone-demo.mjs"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CaseAction, CaseState } from '../engine/caseState';
-import type { AskNext, Escalation } from '../engine/decisions';
+import type { Escalation } from '../engine/decisions';
 import type { ProtocolCard, Urgency, UrgencyResult } from '../engine/types';
 import { Icon } from './Icon';
 import { FIELD_LABELS, PROTOCOL_ICON, URGENCY_TEXT } from './labels';
@@ -27,24 +27,6 @@ export function UrgencyBanner({ auto, override, dispatch }: { auto: UrgencyResul
           ? `You set this. The rules say ${URGENCY_TEXT[auto.level].toLowerCase()}.`
           : auto.reasons.map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join('. ') + '.'}
       </p>
-    </section>
-  );
-}
-
-export function AskNextPanel({ ask }: { ask: AskNext | null }) {
-  return (
-    <section className="ask">
-      <h2 className="col-title">Ask the caller next</h2>
-      {ask ? (
-        <>
-          <blockquote>{ask.question}</blockquote>
-          <p className="fine">
-            {FIELD_LABELS[ask.field]}: {ask.reason}
-          </p>
-        </>
-      ) : (
-        <p className="fine">The key details are covered. Keep the caller on the line.</p>
-      )}
     </section>
   );
 }
