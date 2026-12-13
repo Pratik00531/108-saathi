@@ -552,6 +552,8 @@ export function HandoffPanel({
     );
   }
 
+  const hasAnyPlace = Boolean(latest || picture.incident || picture.caller || picture.unassigned);
+
   return (
     <section className="handoff" aria-label="Location and crew handoff">
       {compact && (
@@ -559,19 +561,20 @@ export function HandoffPanel({
           Hide map, back to patient care
         </button>
       )}
-      <p className="demo-flag">DEMO — simulated crew. Not connected to real ambulances. Map areas are approximate.</p>
-      <div className={`handoff-status ${status}`} role="status">
-        {STATUS_TEXT[status]}
-        {latest && ` · latest v${latest.version}, crew screen v${handoff.crewHasVersion ?? '–'}, acknowledged v${handoff.crewAckedVersion ?? '–'}`}
-      </div>
-      <h2 className="col-title">Where is it?</h2>
+      {hasAnyPlace && (
+        <div className={`handoff-status ${status}`} role="status">
+          {STATUS_TEXT[status]}
+          {latest && ` · latest v${latest.version}, crew screen v${handoff.crewHasVersion ?? '–'}, acknowledged v${handoff.crewAckedVersion ?? '–'}`}
+        </div>
+      )}
+      <h2 className="col-title">Location &amp; dispatch</h2>
       <MiniMap picture={picture} pin={latest} draft={draft} onPick={setDraft} />
-      <p className="map-hint">Circles = area only. Exact pin only after you confirm. Tap the map to place a precise pin first.</p>
+      {(hasAnyPlace || draft) && <p className="map-hint">Area circle until confirmed · tap map for exact pin</p>}
       <ul className="claims">
         {picture.caller && <ClaimRow c={picture.caller} />}
         {picture.incident && <ClaimRow c={picture.incident} />}
         {picture.unassigned && <ClaimRow c={picture.unassigned} />}
-        {!picture.caller && !picture.incident && !picture.unassigned && <li className="claim">No location heard yet.</li>}
+        {!hasAnyPlace && <li className="claim muted-claim">Waiting for caller location…</li>}
       </ul>
       {picture.asks.map((a) => (
         <p key={a} className="loc-ask">
@@ -610,20 +613,20 @@ export function HandoffPanel({
         </div>
       )}
 
-{proposalBlock}
+      {proposalBlock}
 
-
-      {crewBlock}
-
-      <details className="handoff-log">
-        <summary>Handoff record ({handoff.log.length})</summary>
-        <ol>
-          {handoff.log.map((l, i) => (
-            <li key={i}>
-              <time>{new Date(l.at).toLocaleTimeString()}</time> {l.text}
-            </li>
-          ))}
-        </ol>
+      <details className="crew-drawer" open={!handoff.crewOnline}>
+        <summary>Simulated crew tablet &amp; log ({handoff.log.length})</summary>
+        {crewBlock}
+        {handoff.log.length > 0 && (
+          <ol className="handoff-log-list">
+            {handoff.log.map((l, i) => (
+              <li key={i}>
+                <time>{new Date(l.at).toLocaleTimeString()}</time> {l.text}
+              </li>
+            ))}
+          </ol>
+        )}
       </details>
     </section>
   );

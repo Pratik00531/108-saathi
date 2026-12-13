@@ -11,22 +11,22 @@ export function UrgencyBanner({ auto, override, dispatch }: { auto: UrgencyResul
   const level = override ?? auto.level;
   return (
     <section className={`urgency u-${level}`} aria-live="polite">
-      <h2 className="col-title">How urgent it looks</h2>
-      <p className="u-level" key={level}>{URGENCY_TEXT[level]}</p>
+      <div className="u-top">
+        <span className="u-title">Triage</span>
+        <p className="u-level" key={level}>{URGENCY_TEXT[level]}</p>
+        <div className="seg" role="group" aria-label="Change urgency">
+          {LEVELS.map((l) => (
+            <button key={l} aria-pressed={override === l} onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: override === l ? null : l })}>
+              {URGENCY_TEXT[l]}
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="u-why">
         {override
           ? `You set this. The rules say ${URGENCY_TEXT[auto.level].toLowerCase()}.`
           : auto.reasons.map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join('. ') + '.'}
       </p>
-      <div className="seg" role="group" aria-label="Change urgency">
-        <span>Change it</span>
-        {LEVELS.map((l) => (
-          <button key={l} aria-pressed={override === l} onClick={() => dispatch({ type: 'OVERRIDE_URGENCY', level: override === l ? null : l })}>
-            {URGENCY_TEXT[l]}
-          </button>
-        ))}
-      </div>
-      <p className="fine">A rule-based indicator from confirmed facts, not a diagnosis.</p>
     </section>
   );
 }
@@ -70,6 +70,8 @@ export function ProtocolPanel({ state, suggestions, library, lang, urgency, disp
   const l = showEn ? 'en' : lang;
   const worse = Boolean(changed && active && top.priority < active.priority);
   const nextStep = active ? active.steps[l].findIndex((_, i) => !state.activeProtocol!.ticked.includes(i)) : -1;
+
+  if (state.lines.length === 0 && !active && !top && !escalation && !hasConflict) return null;
 
   return (
     <section className="sheet">

@@ -8,7 +8,7 @@ export function PhonePanel({ code, baseUrl, phone, onStop }: { code: string; bas
   qr.addData(link);
   qr.make();
   const svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-  const insecure = link.startsWith('http://') && !/\/\/(localhost|127\.0\.0\.1)/.test(link);
+  const insecure = link.startsWith('http://');
   return (
     <section className={`phone-panel ${phone}`} aria-label="Call from a phone">
       <div className="phone-qr" dangerouslySetInnerHTML={{ __html: svg }} />
@@ -27,7 +27,7 @@ export function PhonePanel({ code, baseUrl, phone, onStop }: { code: string; bas
           Code <b>{code}</b>
         </p>
         <p className="phone-link">{link}</p>
-        {insecure && <p className="phone-warn">Phones only allow the microphone on https. Start with “npm run phone” for an https link.</p>}
+        {insecure && <p className="phone-warn">Phones need an HTTPS link for the microphone. Start with “node scripts/phone-demo.mjs” or open on Render.</p>}
       </div>
       <button className="quiet" onClick={onStop}>
         Stop

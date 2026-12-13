@@ -59,9 +59,7 @@ export function DispatchCard({
   dispatch,
   patientDetails,
   symptoms = [],
-  landmark,
   corrections = [],
-  missingFields = [],
   pendingSuggestions = [],
   onApproveSuggestion,
   onDismissSuggestion,
@@ -77,7 +75,7 @@ export function DispatchCard({
     setEditing(null);
   };
   const filled = FIELD_KEYS.filter((k) => fields[k].value !== null && fields[k].status !== 'unknown').length;
-  const hasExtras = Boolean(patientDetails?.summary || symptoms.length || landmark?.value || corrections.length);
+  const hasExtras = Boolean(patientDetails?.summary || symptoms.length);
 
   return (
     <section className={`tag tri-${urgency}`} aria-label="Incident tag">
@@ -86,7 +84,6 @@ export function DispatchCard({
           <span className="punch" aria-hidden />
           <div>
             <h2>Incident tag</h2>
-            <p>Fills incrementally while the caller talks. Only clear or confirmed facts count.</p>
           </div>
           <span className="tag-no">
             No. {tagNo}
@@ -231,16 +228,6 @@ export function DispatchCard({
             {symptoms.length > 0 && (
               <span>
                 <b>Symptoms:</b> {[...new Set(symptoms.map((s) => s.label))].join(', ')}
-              </span>
-            )}
-            {landmark?.value && (
-              <span>
-                <b>Landmark:</b> {landmark.value}
-              </span>
-            )}
-            {missingFields.length > 0 && (
-              <span className="missing-list">
-                <b>Missing:</b> {missingFields.map((m) => FIELD_LABELS[m]).join(', ')}
               </span>
             )}
           </div>

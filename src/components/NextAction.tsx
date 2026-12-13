@@ -157,14 +157,7 @@ export function NextAction(p: NextActionProps) {
   // While first aid or a step holds the bar, the next question still shows, smaller, in the caller's language.
   const then = (kind === 'ink' || kind === 'red') && p.ask ? p.ask.question : null;
 
-  if (!onCall) {
-    return (
-      <section className="next idle" aria-label="Next action">
-        <span className="next-label">Ready</span>
-        <p className="next-say">Waiting for the next 108 call. Play a demo call or take a live call.</p>
-      </section>
-    );
-  }
+  if (!onCall) return null;
 
   return (
     <section className={`next k-${kind}`} aria-live="polite" aria-label="Next action">
@@ -206,8 +199,8 @@ export function ReadBack({
   onUseRecall?: () => void;
 }) {
   const fields = readBackFields(state);
-  if (!fields.length) return null;
   const memoryHint = recall && fields.includes('location') && !state.fields.location.confirmedByDispatcher ? recall : null;
+  if (fields.length < 2 && !memoryHint) return null;
   return (
     <div className="readback">
       <div>

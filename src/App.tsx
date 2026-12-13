@@ -934,30 +934,6 @@ export default function App() {
 
         <div className="controls">
           {linkedTo && <span className="linked-pill">Linked to #{linkedTo}</span>}
-          {state.zeroEdit.totalConfirmed > 0 && (
-            <span
-              className="zero-edit-pill"
-              title={`${state.zeroEdit.zeroEditConfirmed} confirmed without edits / ${state.zeroEdit.totalConfirmed} total confirmed (mean divergence ${state.zeroEdit.meanDivergence !== null ? state.zeroEdit.meanDivergence.toFixed(2) : '0.00'})`}
-            >
-              Zero-Edit: {state.zeroEdit.zeroEditRatePct ?? 0}%
-            </span>
-          )}
-          <button
-            type="button"
-            className="dict-btn"
-            onClick={() => setDictOpen(true)}
-            title="Manage district dictionary and view session Zero-Edit Rate"
-          >
-            District Dictionary ({customDict.length})
-          </button>
-          <span
-            className={`stream-pill ${telemetry.connectionState}`}
-            title={`Speech stream: ${telemetry.connectionState}, ${telemetry.chunkMs} ms audio chunks${lastCardMs !== null ? `, last fact on the tag ${lastCardMs} ms after speech ended` : ''}${llmExtractor ? ', hybrid LLM on' : ''}`}
-          >
-            <i aria-hidden />
-            {telemetry.connectionState === 'idle' ? 'Ready' : telemetry.connectionState === 'connected' ? 'Live' : telemetry.connectionState}
-            {lastCardMs !== null ? ` · tag in ${lastCardMs} ms` : ''}
-          </span>
           <details className="demo-menu" open={demoOpen} onToggle={(e) => setDemoOpen((e.target as HTMLDetailsElement).open)}>
             <summary>Demo calls</summary>
             <div className="menu">
@@ -1037,22 +1013,53 @@ export default function App() {
             <option value="hi">हिन्दी (Hindi)</option>
             <option value="gu">ગુજરાતી (Gujarati)</option>
           </select>
-          <span
-            className="lang-auto"
-            title={
-              liveEngine
-                ? `Language is detected automatically by ${liveEngine}`
-                : 'No server speech key set: browser mic starts in Indian English and auto-switches to Hindi when Hindi speech is heard (or follow the language selector).'
-            }
-          >
-            {liveEngine
-              ? 'Auto: EN · HI · GU'
-              : browserSpeechLang === 'hi-IN'
-                ? 'Mic: Hindi'
-                : browserSpeechLang === 'gu-IN'
-                  ? 'Mic: Gujarati'
-                  : 'Mic: EN (auto → HI)'}
-          </span>
+          <details className="tools-menu">
+            <summary>Tools{customDict.length ? ` (${customDict.length})` : ''}</summary>
+            <div className="tools-pop">
+              <div className="tools-row">
+                <span
+                  className={`stream-pill ${telemetry.connectionState}`}
+                  title={`Speech stream: ${telemetry.connectionState}, ${telemetry.chunkMs} ms audio chunks${lastCardMs !== null ? `, last fact on the tag ${lastCardMs} ms after speech ended` : ''}${llmExtractor ? ', hybrid LLM on' : ''}`}
+                >
+                  <i aria-hidden />
+                  {telemetry.connectionState === 'idle' ? 'Ready' : telemetry.connectionState === 'connected' ? 'Live' : telemetry.connectionState}
+                  {lastCardMs !== null ? ` · tag in ${lastCardMs} ms` : ''}
+                </span>
+                <span
+                  className="lang-auto"
+                  title={
+                    liveEngine
+                      ? `Language is detected automatically by ${liveEngine}`
+                      : 'No server speech key set: browser mic starts in Indian English and auto-switches to Hindi when Hindi speech is heard (or follow the language selector).'
+                  }
+                >
+                  {liveEngine
+                    ? 'Auto: EN · HI · GU'
+                    : browserSpeechLang === 'hi-IN'
+                      ? 'Mic: Hindi'
+                      : browserSpeechLang === 'gu-IN'
+                        ? 'Mic: Gujarati'
+                        : 'Mic: EN (auto → HI)'}
+                </span>
+              </div>
+              {state.zeroEdit.totalConfirmed > 0 && (
+                <span
+                  className="zero-edit-pill"
+                  title={`${state.zeroEdit.zeroEditConfirmed} confirmed without edits / ${state.zeroEdit.totalConfirmed} total confirmed (mean divergence ${state.zeroEdit.meanDivergence !== null ? state.zeroEdit.meanDivergence.toFixed(2) : '0.00'})`}
+                >
+                  Zero-Edit: {state.zeroEdit.zeroEditRatePct ?? 0}%
+                </span>
+              )}
+              <button
+                type="button"
+                className="dict-btn"
+                onClick={() => setDictOpen(true)}
+                title="Manage district dictionary and view session Zero-Edit Rate"
+              >
+                District Dictionary ({customDict.length})
+              </button>
+            </div>
+          </details>
           {onCall ? (
             <button className="danger big" onClick={stopAll}>
               <Icon name="ui-player-stop" size={18} /> End call
@@ -1135,41 +1142,45 @@ export default function App() {
           }}
         >
           <button type="button" className={`talk ${cmdListening ? 'on' : ''}`} onClick={listenCommand} disabled={cmdListening || (!speechSupported() && !stt)} aria-label="Speak a command">
-            <Icon name="ui-microphone" size={22} />
+            <Icon name="ui-microphone" size={18} />
           </button>
           <label className="cmd-field">
-            <span>Tell Saathi</span>
             <input
               ref={cmdInput}
               value={cmd}
+              aria-label="Voice or text command"
               onChange={(e) => setCmd(e.target.value)}
-              placeholder="Speak a command or type here"
+              placeholder="Speak or type a command (press / to focus)"
             />
           </label>
-          <button type="submit">Do it</button>
+          <button type="submit">Run</button>
           <output className="said">{feedback}</output>
         </form>
-        <div className="chips" aria-label="Example commands">
-          <span>Try saying</span>
-          {QUICK.map((q) => (
-            <button key={q} type="button" onClick={() => runCommand(q)}>
-              {q}
-            </button>
-          ))}
-          <span className="hint">Press / to jump to the command bar</span>
+        <div className="dock-meta">
+          <details className="chips-drawer">
+            <summary>Voice commands</summary>
+            <div className="chips" aria-label="Example commands">
+              {QUICK.map((q) => (
+                <button key={q} type="button" onClick={() => runCommand(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </details>
+          <details className="audit">
+            <summary>Record of this call ({state.audit.length} entries)</summary>
+            {llmMsg && <p className="fine">{llmMsg}</p>}
+            <ol>
+              {[...state.audit].reverse().map((a, i) => (
+                <li key={i}>
+                  <time>{new Date(a.at).toLocaleTimeString()}</time>
+                  <span className={`who ${a.actor}`}>{a.actor === 'dispatcher' ? 'You' : 'Saathi'}</span>
+                  <span>{a.text}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
         </div>
-        <details className="audit">
-          <summary>Record of this call ({state.audit.length} entries). {llmMsg}</summary>
-          <ol>
-            {[...state.audit].reverse().map((a, i) => (
-              <li key={i}>
-                <time>{new Date(a.at).toLocaleTimeString()}</time>
-                <span className={`who ${a.actor}`}>{a.actor === 'dispatcher' ? 'You' : 'Saathi'}</span>
-                <span>{a.text}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
       </footer>
       <DictionaryDrawer
         open={dictOpen}

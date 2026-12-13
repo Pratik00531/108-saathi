@@ -6,8 +6,8 @@ export function RecentIncidents({ incidents, currentId, linkedTo, now }: { incid
   const list = incidents.filter((r) => r.id !== currentId).slice(0, 4);
   if (!list.length) return null;
   return (
-    <section className="recent" aria-label="Recent incidents on all desks">
-      <h2 className="col-title">Recent incidents · all desks</h2>
+    <details className="recent" open={Boolean(linkedTo)} aria-label="Recent incidents on all desks">
+      <summary className="recent-sum">Other desk incidents ({list.length})</summary>
       <ul>
         {list.map((r) => (
           <li key={r.id} className={r.id === linkedTo ? 'linked' : ''}>
@@ -23,6 +23,6 @@ export function RecentIncidents({ incidents, currentId, linkedTo, now }: { incid
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
