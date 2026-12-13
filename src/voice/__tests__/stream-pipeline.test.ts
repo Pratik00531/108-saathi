@@ -166,7 +166,7 @@ describe('WebSocket streaming gateway (/ws/stream)', () => {
     expect(ack.provider).toBe('local-stream-sim');
   });
 
-  it('fails fast to fallback after at most 1 retry when initial WebSocket connection fails', async () => {
+  it('fails fast to fallback after at most 2 quick retries when initial WebSocket connection fails', async () => {
     vi.useFakeTimers();
     let socketsOpened = 0;
 
@@ -213,7 +213,7 @@ describe('WebSocket streaming gateway (/ws/stream)', () => {
       await vi.advanceTimersByTimeAsync(1000);
       client.stop();
 
-      expect(socketsOpened).toBe(2); // initial attempt + 1 fast retry
+      expect(socketsOpened).toBe(3); // initial attempt + 2 quick retries (phones on mobile data connect slower)
       expect(states).toContain('fallback');
       expect(errors.some((e) => e.includes('fallback'))).toBe(true);
     } finally {

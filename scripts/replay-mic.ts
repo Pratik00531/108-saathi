@@ -8,7 +8,7 @@ const [file, mode] = [process.argv[2], process.argv[3]];
 const raw = readFileSync(file).subarray(44);
 const pcm = new Int16Array(raw.buffer, raw.byteOffset, Math.floor(raw.length / 2));
 const continuous = mode === 'new';
-const vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: 100, hangoverMs: continuous ? 900 : 350 });
+const vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: 100, hangoverMs: continuous ? 700 : 350 });
 const ws = new WebSocket('ws://localhost:8799/ws/stream', { headers: { origin: 'http://localhost:8799' } });
 const t0 = Date.now(); const finals: string[] = []; let commits = 0, sentMs = 0; let lastCommitAt = 0;
 ws.on('message', (m) => { const e = JSON.parse(String(m)); if (e.type === 'final') finals.push(e.text + (e.engine?.includes('accurate') ? ' [A ' : ' [R ') + (Date.now() - lastCommitAt) + 'ms]'); });

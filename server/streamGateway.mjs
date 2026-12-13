@@ -152,6 +152,42 @@ export function attachStreamGateway(httpServer, options = {}) {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   const ipCounts = new Map();
+  /**
+   * Phone call rooms: room code -> { desk, caller }. Exactly ONE desk and ONE phone per code, so a stranger who
+   * guesses a code cannot listen in or talk over the real caller. A slot holds a reservation marker while its
+   * WebSocket handshake is still running, so two simultaneous joins cannot both win.
+   */
+  const rooms = new Map();
+  const isSocket = (x) => Boolean(x) && typeof x.send === 'function';
+  const toDesks = (room, obj) => {
+    const d = rooms.get(room)?.desk;
+    if (!isSocket(d) || d.readyState !== d.OPEN || d.bufferedAmount >= 1024 * 1024) return;
+    d.send(JSON.stringify(obj));
+  };
+  // Guessing room codes: failed joins (no desk with that code) are counted per IP; past the limit, 429.
+  const roomFails = new Map();
+  const roomFailLimit = options.roomJoinFailLimit ?? Number(env.WS_ROOM_FAIL_LIMIT || 10);
+  const roomFailWindowMs = options.roomJoinFailWindowMs ?? Number(env.WS_ROOM_FAIL_WINDOW_MS || 60_000);
+  const roomFailBlocked = (ip, now) => {
+    const f = roomFails.get(ip);
+    if (!f) return false;
+    if (now - f.since > roomFailWindowMs) {
+      roomFails.delete(ip);
+      return false;
+    }
+    return f.count >= roomFailLimit;
+  };
+  const noteRoomFail = (ip, now) => {
+    const f = roomFails.get(ip);
+    if (!f || now - f.since > roomFailWindowMs) roomFails.set(ip, { count: 1, since: now });
+    else f.count += 1;
+  };
+  const freeSlot = (room, role, holder) => {
+    const slot = rooms.get(room);
+    if (!slot || slot[role] !== holder) return;
+    slot[role] = null;
+    if (!slot.desk && !slot.caller) rooms.delete(room);
+  };
   // Idle sockets must not hold connection slots forever.
   const idleTimeoutMs = options.idleTimeoutMs ?? Number(env.WS_IDLE_TIMEOUT_MS || 60_000);
   const heartbeatMs = options.heartbeatMs ?? Number(env.WS_HEARTBEAT_MS || 15_000);
@@ -178,6 +214,7 @@ export function attachStreamGateway(httpServer, options = {}) {
       }
       client._sweep?.(now);
     }
+    for (const [ip, f] of roomFails) if (now - f.since > roomFailWindowMs) roomFails.delete(ip);
   }, heartbeatMs);
   heartbeat.unref?.();
 
@@ -209,12 +246,44 @@ export function attachStreamGateway(httpServer, options = {}) {
       return;
     }
 
+    // Phone call mode: the dispatcher desk opens ?role=desk&room=CODE (no mic, no speech engine) and the caller's
+    // phone opens ?role=caller&room=CODE and streams its mic. Everything the engine hears goes to that desk.
+    const role = url.searchParams.get('role');
+    const room = url.searchParams.get('room') || '';
+    if (role && (!/^(desk|caller)$/.test(role) || !/^\d{4,6}$/.test(room))) {
+      rejectUpgrade(socket, '400 Bad Request');
+      return;
+    }
+    if (role) {
+      const now = Date.now();
+      if (roomFailBlocked(clientIp, now)) {
+        rejectUpgrade(socket, '429 Too Many Requests'); // too many wrong codes from this address
+        return;
+      }
+      const slot = rooms.get(room);
+      if (role === 'desk' && slot?.desk) {
+        rejectUpgrade(socket, '409 Conflict'); // this code already has a dispatcher desk
+        return;
+      }
+      if (role === 'caller') {
+        if (!slot?.desk) {
+          noteRoomFail(clientIp, now);
+          rejectUpgrade(socket, '404 Not Found'); // no desk is waiting for this code
+          return;
+        }
+        if (slot.caller) {
+          rejectUpgrade(socket, '409 Conflict'); // a phone is already on this call
+          return;
+        }
+      }
+    }
+
     const defaultProvider = selectStreamingProvider(env);
     const paramProvider = (url.searchParams.get('provider') || '').trim().toLowerCase();
     const requestedProvider =
       paramProvider === 'local-stream-sim' || paramProvider === defaultProvider ? paramProvider : defaultProvider;
 
-    if (requestedProvider !== 'local-stream-sim' && typeof consumeDailyQuota === 'function') {
+    if (role !== 'desk' && requestedProvider !== 'local-stream-sim' && typeof consumeDailyQuota === 'function') {
       const quota = consumeDailyQuota(1);
       if (!quota.allowed) {
         rejectUpgrade(socket, '429 Too Many Requests');
@@ -222,9 +291,39 @@ export function attachStreamGateway(httpServer, options = {}) {
       }
     }
 
+    // Reserve the room slot now; the handshake below is asynchronous.
+    const marker = role ? { pending: true } : null;
+    let upgraded = false;
+    if (role) {
+      if (!rooms.has(room)) rooms.set(room, { desk: null, caller: null });
+      rooms.get(room)[role] = marker;
+      socket.once('close', () => {
+        if (!upgraded) freeSlot(room, role, marker); // handshake never finished
+      });
+    }
+
     wss.handleUpgrade(req, socket, head, (ws) => {
+      upgraded = true;
+      if (role) {
+        const slot = rooms.get(room);
+        if (!slot || slot[role] !== marker) {
+          // The desk left while this phone was still connecting: the call is already over.
+          if (role === 'caller') {
+            try {
+              ws.send(JSON.stringify({ type: 'call_ended', reason: 'desk_closed', serverTs: Date.now() }));
+            } catch {
+              /* ignore */
+            }
+          }
+          ws.close(role === 'caller' ? 1000 : 4409, 'room closed');
+          return;
+        }
+        slot[role] = ws;
+      }
       ws._clientIp = clientIp;
       ws._requestedProvider = requestedProvider;
+      ws._role = role;
+      ws._room = room;
       ipCounts.set(clientIp, (ipCounts.get(clientIp) || 0) + 1);
       wss.emit('connection', ws, req);
     });
@@ -249,9 +348,50 @@ export function attachStreamGateway(httpServer, options = {}) {
     let droppedFrames = 0;
     let closed = false;
 
+    const role = ws._role || null;
+    const room = ws._room || '';
+    if (role === 'desk') {
+      // A desk only listens. It never opens a speech engine session. (Its room slot was set during the upgrade.)
+      ws.on('pong', () => {
+        ws._lastActivity = Date.now(); // a waiting desk is idle by design; heartbeat replies keep it open
+      });
+      ws.send(JSON.stringify({ type: 'session_ready', provider: requestedProvider, role: 'desk', room, serverTs: Date.now() }));
+      ws.on('message', (raw) => {
+        ws._lastActivity = Date.now();
+        try {
+          const msg = JSON.parse(raw.toString());
+          if (msg && msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong', seq: msg.seq, clientTs: msg.ts, serverTs: Date.now() }));
+        } catch {
+          /* ignore */
+        }
+      });
+      ws.on('close', () => {
+        // The dispatcher hung up: end the call on the phone too, instead of leaving it talking to nobody.
+        const slot = rooms.get(room);
+        if (slot?.desk === ws) {
+          const caller = slot.caller;
+          rooms.delete(room);
+          if (isSocket(caller) && caller.readyState === caller.OPEN) {
+            try {
+              caller.send(JSON.stringify({ type: 'call_ended', reason: 'desk_closed', serverTs: Date.now() }));
+            } catch {
+              /* ignore */
+            }
+            caller.close(1000, 'call ended');
+          }
+        }
+        const nextCount = Math.max(0, (ipCounts.get(clientIp) || 1) - 1);
+        if (nextCount === 0) ipCounts.delete(clientIp);
+        else ipCounts.set(clientIp, nextCount);
+      });
+      return;
+    }
+    if (role === 'caller') toDesks(room, { type: 'phone_status', state: 'connected', serverTs: Date.now() });
+
     const dbg = createDebugRecorder(env.DEBUG_AUDIO_DIR);
     const send = (obj) => {
       dbg?.event(obj);
+      if (role === 'caller' && obj.type !== 'ack' && obj.type !== 'pong') toDesks(room, obj);
       if (closed || ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > 1024 * 1024) return; // slow client: drop telemetry instead of growing memory
       ws.send(JSON.stringify(obj));
@@ -462,6 +602,10 @@ export function attachStreamGateway(httpServer, options = {}) {
 
     ws.on('close', () => {
       dbg?.close();
+      if (role === 'caller') {
+        toDesks(room, { type: 'phone_status', state: 'disconnected', serverTs: Date.now() });
+        freeSlot(room, 'caller', ws);
+      }
       closed = true;
       frameQueue.length = 0;
       utteranceServerRxTs.clear();

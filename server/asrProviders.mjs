@@ -218,7 +218,7 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
     form.append('tag_audio_events', 'false');
     for (const k of getActiveBiasTerms(40)) form.append('keyterms', k);
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 3000);
+    const timer = setTimeout(() => ctl.abort(), Number(process.env.STT_FINAL_TIMEOUT_MS || 2500));
     try {
       const r = await fetch(batchUrl, { method: 'POST', headers: { 'xi-api-key': apiKey }, body: form, signal: ctl.signal });
       if (!r.ok) return null;
@@ -367,6 +367,11 @@ function createElevenLabsAdapter({ apiKey, modelId, batchModelId, batchUrl, chan
           const sentTs = asrSentAtMs;
           asrSentAtMs = null;
           const rtText = (msg.text || '').trim();
+          // Speed AND accuracy: show the fast realtime sentence at once (≈0.3 s; it fills the tag as a "guess"),
+          // then replace it with the accurate re-read (≈1–1.4 s) that becomes the heard fact.
+          if (FINAL_MODE === 'batch' && rtText && !isOutOfScopeScript(rtText)) {
+            onEvent({ type: 'partial', utteranceId: uid, channel, text: rtText, language: msg.language_code || '', confidence: 0.85, engine: `ElevenLabs ${modelId}`, asrSentAtMs: sentTs, asrReceivedAtMs });
+          }
           finalChain = finalChain.then(async () => {
             const better = await accurateText(audio);
             const rtUsable = rtText && !isOutOfScopeScript(rtText);
@@ -558,7 +563,7 @@ function createSarvamAdapter({ apiKey, channel, onEvent, env }) {
     sample_rate: '16000',
     vad_signals: 'true',
     flush_signal: 'true',
-    high_vad_sensitivity: 'true',
+    high_vad_sensitivity: env.SARVAM_HIGH_VAD === 'true' ? 'true' : 'false',
   });
   const url = `wss://api.sarvam.ai/speech-to-text/ws?${params}`;
   let ws = null;

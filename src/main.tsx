@@ -10,10 +10,12 @@ import '@fontsource/noto-sans-devanagari/600.css';
 import '@fontsource/noto-sans-gujarati/400.css';
 import '@fontsource/noto-sans-gujarati/600.css';
 import App from './App';
+import { CallerPage } from './components/CallerPage';
 import './styles.css';
+import './phone.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    {window.location.pathname.startsWith('/caller') ? <CallerPage /> : <App />}
   </React.StrictMode>,
 );

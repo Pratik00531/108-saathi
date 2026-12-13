@@ -393,6 +393,8 @@ export function createAppServer(options = {}) {
         // Any configured streaming engine (Sarvam / Deepgram / ElevenLabs realtime) enables the live mic over /ws/stream.
         streamingStt: streamingProvider !== 'local-stream-sim' ? streamingProvider : null,
         streamingProvider,
+        // Set by `npm run phone` (the https tunnel link) so the QR code works on the caller's phone.
+        phoneUrl: process.env.PUBLIC_PHONE_URL || null,
         wsPath: '/ws/stream',
         llmExtractor: Boolean(LLM_KEY),
         vocabularyCount: VOCABULARY_KEYTERMS.length,

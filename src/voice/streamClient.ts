@@ -35,6 +35,10 @@ export interface StreamClientHandlers {
   }) => void;
   onBackpressure?: (dropped: number) => void;
   onError: (message: string) => void;
+  /** Desk mode: the caller's phone joined or left this desk's code. */
+  onPeer?: (state: 'connected' | 'disconnected') => void;
+  /** Phone mode: the dispatcher ended the call. The client has already stopped and will not reconnect. */
+  onCallEnded?: () => void;
 }
 
 export interface StreamClientOptions {
@@ -43,6 +47,9 @@ export interface StreamClientOptions {
   provider?: string;
   channel?: Speaker;
   maxReconnectFrames?: number;
+  /** Phone call mode: the dispatcher desk and the caller's phone join the same room code. */
+  role?: 'desk' | 'caller';
+  room?: string;
 }
 
 interface BufferedFrame {
@@ -85,18 +92,26 @@ export class StreamCallClient {
   private readonly channel: Speaker;
   private readonly wsUrl: string;
   private readonly maxReconnectFrames: number;
+  private readonly role: 'desk' | 'caller' | null;
 
   constructor(private handlers: StreamClientHandlers, opts: StreamClientOptions = {}) {
     this.chunkMs = opts.chunkMs ?? 100;
     this.channel = opts.channel ?? 'caller';
     this.maxReconnectFrames = opts.maxReconnectFrames ?? 30;
+    this.role = opts.role && opts.room ? opts.role : null;
     const proto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
-    const providerParam = opts.provider ? `?provider=${encodeURIComponent(opts.provider)}` : '';
-    this.wsUrl = opts.wsUrl ?? `${proto}//${host}/ws/stream${providerParam}`;
-    // 900 ms: people pause mid-sentence ("Hello… am I audible?"). A 350 ms hangover cut every pause into a separate
+    const q = new URLSearchParams();
+    if (opts.provider) q.set('provider', opts.provider);
+    if (opts.role && opts.room) {
+      q.set('role', opts.role);
+      q.set('room', opts.room);
+    }
+    const qs = q.toString();
+    this.wsUrl = opts.wsUrl ?? `${proto}//${host}/ws/stream${qs ? `?${qs}` : ''}`;
+    // 700 ms: people pause mid-sentence ("Hello… am I audible?"). A 350 ms hangover cut every pause into a separate
     // 0.3–0.8 s fragment, and each fragment was transcribed alone, without context ("My name Oliver").
-    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 900 });
+    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 700 });
   }
 
   async startMicrophone(): Promise<boolean> {
@@ -104,18 +119,34 @@ export class StreamCallClient {
       this.handlers.onError('Microphone capture is not supported in this environment.');
       return false;
     }
+    // Create and unlock the AudioContext NOW, synchronously inside the user's tap. Mobile Safari/Chrome only allow
+    // audio to start during the gesture; after `await getUserMedia` the gesture is gone and the context stays
+    // suspended (silent call). Call startMicrophone() directly from the click handler, before any other await.
+    try {
+      this.ctx = new AudioContext();
+      void this.ctx.resume().catch(() => undefined);
+    } catch {
+      this.ctx = null;
+    }
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
+      this.ctx?.close().catch(() => undefined);
+      this.ctx = null;
       this.handlers.onError('Microphone blocked. Allow microphone access in the browser to take a live call.');
+      return false;
+    }
+    if (this.stopped) {
+      this.stream.getTracks().forEach((t) => t.stop()); // user hung up while the permission prompt was open
+      this.ctx?.close().catch(() => undefined);
       return false;
     }
 
     this.connectSocket();
 
-    this.ctx = new AudioContext();
+    if (!this.ctx) this.ctx = new AudioContext();
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume().catch(() => undefined);
     }
@@ -204,7 +235,7 @@ export class StreamCallClient {
     this.handlers.onStateChange('connecting', this.provider);
     const ws = new WebSocket(this.wsUrl);
     this.ws = ws;
-    const connectTimeoutMs = this.hasConnectedOnce ? 5000 : 3000;
+    const connectTimeoutMs = this.hasConnectedOnce ? 6000 : 5000; // phones on mobile data / tunnels connect slower
     this.connectTimer = setTimeout(() => {
       this.connectTimer = null;
       if (this.ws === ws && ws.readyState === WebSocket.CONNECTING) {
@@ -265,7 +296,9 @@ export class StreamCallClient {
             confidence: typeof msg.confidence === 'number' ? msg.confidence : 0.85,
             engine: msg.engine || this.provider,
             speechStartedAtMs: this.speechStartedAtMs,
-            speechEndedAtMs: this.speechEndedAtMs,
+            // A desk has no microphone, so its own speechEndedAtMs never moves (it stays at construction time) and
+            // "tag in X ms" grew with every call minute. Use when the server got the sentence, else now.
+            speechEndedAtMs: this.role === 'desk' ? deskSpeechEnd(msg.serverReceivedAtMs) : this.speechEndedAtMs,
             t_micCaptureMs: tsMeta?.micCaptureMs ?? null,
             t_chunkCreatedMs: tsMeta?.chunkCreatedMs ?? null,
             t_wsSentMs: tsMeta?.wsSentMs ?? null,
@@ -277,6 +310,12 @@ export class StreamCallClient {
           this.handlers.onBackpressure?.(msg.droppedFrames ?? 1);
         } else if (msg.type === 'provider_notice' && msg.detail) {
           this.handlers.onError(msg.detail);
+        } else if (msg.type === 'call_ended') {
+          // The dispatcher hung up. Stop for good: no reconnect, no fallback message.
+          this.stop();
+          this.handlers.onCallEnded?.();
+        } else if (msg.type === 'phone_status') {
+          this.handlers.onPeer?.(msg.state === 'connected' ? 'connected' : 'disconnected');
         } else if (msg.type === 'error') {
           this.handlers.onError(msg.error || 'Streaming ASR error');
         }
@@ -302,7 +341,7 @@ export class StreamCallClient {
 
   private scheduleReconnect() {
     if (this.stopped || this.reconnectTimer) return;
-    const maxRetries = this.hasConnectedOnce ? 4 : 1;
+    const maxRetries = this.hasConnectedOnce ? 4 : 2;
     if (this.reconnectAttempts >= maxRetries) {
       this.handlers.onStateChange('fallback', this.provider);
       this.handlers.onError('Streaming WebSocket disconnected; switched to fallback mode.');
@@ -352,6 +391,15 @@ export class StreamCallClient {
     this.ws.send(JSON.stringify(payload));
   }
 
+  /**
+   * Desk mode: no microphone here. Only receive the transcript of a caller who speaks into their own phone
+   * (the phone joins the same room code and streams its mic). The wsUrl must carry ?role=desk&room=CODE.
+   */
+  listen() {
+    this.stopped = false;
+    this.connectSocket();
+  }
+
   stop() {
     this.stopped = true;
     this.reconnectQueue = [];
@@ -375,4 +423,13 @@ export class StreamCallClient {
     this.ctx?.close().catch(() => undefined);
     this.vad.reset();
   }
+}
+
+/** Speech-end time for a desk: the server's receive time when it is plausible on this clock, else now. */
+function deskSpeechEnd(serverReceivedAtMs: unknown): number {
+  const now = Date.now();
+  if (typeof serverReceivedAtMs === 'number' && Number.isFinite(serverReceivedAtMs) && serverReceivedAtMs <= now && now - serverReceivedAtMs < 30_000) {
+    return serverReceivedAtMs;
+  }
+  return now;
 }

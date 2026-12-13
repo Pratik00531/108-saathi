@@ -33,6 +33,7 @@ import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } fro
 import { matchAreas } from './engine/extractor';
 import { HandoffPanel } from './components/HandoffPanel';
 import { NextAction, ReadBack } from './components/NextAction';
+import { PhonePanel } from './components/PhonePanel';
 import { RecentIncidents } from './components/RecentIncidents';
 import { matchIncident, type IncidentRecord } from './engine/cluster';
 import { recallLandmark, rememberLandmark, type LandmarkMemory } from './engine/memory';
@@ -40,7 +41,7 @@ import { clearBoard, linkCall, loadIncidents, loadLandmarks, onBoardChange, save
 import { geoFor } from './data/areaGeo';
 import { looksLikeHindi, speechLangFor, speechSupported, startRecogniser, type Recogniser, type SpeechLang } from './voice/speech';
 import { CallAudio, loadManifest, speakWithBrowser, wait, type AudioManifest } from './voice/callAudio';
-import { StreamCallClient } from './voice/streamClient';
+import { StreamCallClient, type StreamClientHandlers } from './voice/streamClient';
 import { startUtteranceRecorder, toLang, transcribeAudio, type EngineResult } from './voice/transcribe';
 import type { DemoLine } from './data/demoCalls';
 
@@ -181,6 +182,9 @@ export default function App() {
   const [running, setRunning] = useState<'none' | 'demo' | 'mic'>('none');
   const [live, setLive] = useState<LiveSpeech | null>(null);
   const [stt, setStt] = useState<string | null>(null);
+  // Phone call mode: the caller speaks into their own phone (/caller page); this desk only listens.
+  const [phone, setPhone] = useState<{ code: string; status: 'waiting' | 'connected' | 'disconnected' } | null>(null);
+  const [phoneBaseUrl, setPhoneBaseUrl] = useState<string>(typeof window !== 'undefined' ? window.location.origin : '');
   const [streamingStt, setStreamingStt] = useState<string | null>(null);
   /** Any server speech engine (batch ElevenLabs or a streaming Sarvam/Deepgram/ElevenLabs key). */
   const liveEngine = stt ?? streamingStt;
@@ -234,6 +238,7 @@ export default function App() {
       .then((c) => {
         setLlmMsg(c.message || '');
         setStt(c.stt ?? null);
+        if (c.phoneUrl) setPhoneBaseUrl(c.phoneUrl);
         setStreamingStt(c.streamingStt ?? null);
         if (c.streamingProvider) setStreamProvider(c.streamingProvider);
         const llmOn = Boolean(c.llmExtractor);
@@ -288,6 +293,7 @@ export default function App() {
     audio.current = null;
     setLive(null);
     setRunning('none');
+    setPhone(null);
   };
 
   const newCall = () => {
@@ -519,21 +525,12 @@ export default function App() {
     }
   };
 
-  const startMic = async () => {
-    newCall();
-    callStart.current = Date.now();
-    const run = runId.current;
-
-    if (liveEngine && typeof WebSocket !== 'undefined' && typeof AudioContext !== 'undefined') {
-      sessionRef.current?.reset(streamProvider);
-      const client = new StreamCallClient({
+  /** Event handlers shared by the laptop mic and the phone-call desk. */
+  const streamHandlers = (run: number, onFallback: () => void): StreamClientHandlers => ({
         onStateChange: (connState, provider) => {
           if (runId.current !== run) return;
           sessionRef.current?.setConnectionState(connState, provider ?? streamProvider, 100);
-          if (connState === 'fallback' && speechSupported()) {
-            client.stop();
-            startBrowserMic(run);
-          }
+          if (connState === 'fallback') onFallback();
         },
         onSpeaking: (on) => {
           if (runId.current === run && on) setLive({ speaker: 'caller', text: '', phase: 'speaking' });
@@ -570,7 +567,46 @@ export default function App() {
         },
         onBackpressure: (dropped) => sessionRef.current?.recordDroppedFrames(dropped),
         onError: (m) => setFeedback(m),
-      });
+  });
+
+  const startPhoneCall = () => {
+    newCall();
+    callStart.current = Date.now();
+    const run = runId.current;
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    sessionRef.current?.reset(streamProvider);
+    const client: StreamCallClient = new StreamCallClient(
+      {
+        ...streamHandlers(run, () => setFeedback('Lost the connection to the server. Press Phone call again.')),
+        onPeer: (st) => {
+          if (runId.current !== run) return;
+          setPhone((p) => (p ? { ...p, status: st } : p));
+          if (st === 'connected') callStart.current = Date.now();
+          setFeedback(st === 'connected' ? 'Caller phone connected. Talk to the caller.' : 'The caller phone hung up.');
+        },
+      },
+      { role: 'desk', room: code },
+    );
+    client.listen();
+    rec.current = client;
+    setPhone({ code, status: 'waiting' });
+    setRunning('mic');
+  };
+
+  const startMic = async () => {
+    newCall();
+    callStart.current = Date.now();
+    const run = runId.current;
+
+    if (liveEngine && typeof WebSocket !== 'undefined' && typeof AudioContext !== 'undefined') {
+      sessionRef.current?.reset(streamProvider);
+      const client: StreamCallClient = new StreamCallClient(
+        streamHandlers(run, () => {
+          if (!speechSupported()) return;
+          client.stop();
+          startBrowserMic(run);
+        }),
+      );
       const ok = await client.startMicrophone();
       if (ok) {
         rec.current = client;
@@ -1026,6 +1062,11 @@ export default function App() {
               <Icon name="ui-microphone" size={18} /> Take live call
             </button>
           )}
+          {!onCall && (
+            <button className="big" onClick={startPhoneCall} disabled={!liveEngine} title={liveEngine ? 'The caller speaks into their own phone (scan a QR code)' : 'Needs a speech engine key on the server'}>
+              <Icon name="ui-device-mobile" size={18} /> Phone call
+            </button>
+          )}
           {!onCall && state.lines.length > 0 && (
             <button className="icon-btn" onClick={newCall} aria-label="Clear for a new call" title="Clear for a new call">
               <Icon name="ui-phone-plus" size={18} />
@@ -1033,6 +1074,8 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {phone && <PhonePanel code={phone.code} baseUrl={phoneBaseUrl} phone={phone.status} onStop={stopAll} />}
 
       <NextAction
         state={state}
