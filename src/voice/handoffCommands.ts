@@ -1,7 +1,24 @@
 /** Voice/text commands for the simulated dispatch handoff. Returns null when the text is not a handoff command. */
 import { normaliseCommand } from './commands';
 
-export type HandoffIntent = 'caller_at_scene' | 'dispatch' | 'approve' | 'reject' | 'crew_offline' | 'crew_online' | 'crew_ack';
+export type HandoffIntent =
+  | 'caller_at_scene'
+  | 'dispatch'
+  | 'select_als'
+  | 'select_bls'
+  | 'approve'
+  | 'reject'
+  | 'crew_offline'
+  | 'crew_online'
+  | 'crew_ack';
+
+export function parseUnitPreference(raw: string): 'ALS' | 'BLS' | null {
+  const t = normaliseCommand(raw);
+  if (!t) return null;
+  if (/\bals\b|advanced\s*life|icu\s*(ambulance|gaadi)|ventilator\s*(ambulance|gaadi)/.test(t)) return 'ALS';
+  if (/\bbls\b|basic\s*life|basic\s*(ambulance|gaadi)/.test(t)) return 'BLS';
+  return null;
+}
 
 export function parseHandoffCommand(raw: string): HandoffIntent | null {
   const t = normaliseCommand(raw);
@@ -14,6 +31,9 @@ export function parseHandoffCommand(raw: string): HandoffIntent | null {
     if (/galat|reject|nahi|mat|purana\s*rakho|keep/.test(t)) return 'reject';
     if (/approve|confirm|bhejo|send|haan|theek|sahi|ok/.test(t)) return 'approve';
   }
-  if (/(pin|location)\s*(confirm\s*)?(karke\s*)?(bhejo|send|dispatch)|\bdispatch\b|gaadi\s*bhejo|ambulance\s*bhejo|pin\s*confirm/.test(t)) return 'dispatch';
+  if (/(pin|location)\s*(confirm\s*)?(karke\s*)?(bhejo|send|dispatch)|\bdispatch\b|(als|bls|gaadi|ambulance)\s*bhejo|send\s*(als|bls|ambulance)|pin\s*confirm/.test(t)) return 'dispatch';
+  const unit = parseUnitPreference(t);
+  if (unit === 'ALS') return 'select_als';
+  if (unit === 'BLS') return 'select_bls';
   return null;
 }

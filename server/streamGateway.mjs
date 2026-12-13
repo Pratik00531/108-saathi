@@ -350,23 +350,13 @@ export function attachStreamGateway(httpServer, options = {}) {
 
     const role = ws._role || null;
     const room = ws._room || '';
+    let callerNotifiedDisconnect = false;
     if (role === 'desk') {
       // A desk only listens. It never opens a speech engine session. (Its room slot was set during the upgrade.)
-      ws.on('pong', () => {
-        ws._lastActivity = Date.now(); // a waiting desk is idle by design; heartbeat replies keep it open
-      });
-      ws.send(JSON.stringify({ type: 'session_ready', provider: requestedProvider, role: 'desk', room, serverTs: Date.now() }));
-      ws.on('message', (raw) => {
-        ws._lastActivity = Date.now();
-        try {
-          const msg = JSON.parse(raw.toString());
-          if (msg && msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong', seq: msg.seq, clientTs: msg.ts, serverTs: Date.now() }));
-        } catch {
-          /* ignore */
-        }
-      });
-      ws.on('close', () => {
-        // The dispatcher hung up: end the call on the phone too, instead of leaving it talking to nobody.
+      let deskRoomClosed = false;
+      const closeDeskRoom = () => {
+        if (deskRoomClosed) return;
+        deskRoomClosed = true;
         const slot = rooms.get(room);
         if (slot?.desk === ws) {
           const caller = slot.caller;
@@ -377,9 +367,42 @@ export function attachStreamGateway(httpServer, options = {}) {
             } catch {
               /* ignore */
             }
-            caller.close(1000, 'call ended');
+            // Brief flush delay ensures Cloudflare Tunnel / mobile proxies deliver call_ended before TCP close.
+            const t = setTimeout(() => {
+              try {
+                if (caller.readyState === caller.OPEN) caller.close(1000, 'call ended');
+              } catch {
+                /* ignore */
+              }
+            }, 35);
+            t.unref?.();
           }
         }
+      };
+      ws.on('pong', () => {
+        ws._lastActivity = Date.now(); // a waiting desk is idle by design; heartbeat replies keep it open
+      });
+      ws.send(JSON.stringify({ type: 'session_ready', provider: requestedProvider, role: 'desk', room, serverTs: Date.now() }));
+      ws.on('message', (raw) => {
+        ws._lastActivity = Date.now();
+        try {
+          const msg = JSON.parse(raw.toString());
+          if (msg && msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong', seq: msg.seq, clientTs: msg.ts, serverTs: Date.now() }));
+          if (msg && msg.type === 'hangup') {
+            closeDeskRoom();
+            try {
+              ws.close(1000, 'hangup');
+            } catch {
+              /* ignore */
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+      });
+      ws.on('close', () => {
+        // The dispatcher hung up: end the call on the phone too, instead of leaving it talking to nobody.
+        closeDeskRoom();
         const nextCount = Math.max(0, (ipCounts.get(clientIp) || 1) - 1);
         if (nextCount === 0) ipCounts.delete(clientIp);
         else ipCounts.set(clientIp, nextCount);
@@ -494,6 +517,20 @@ export function attachStreamGateway(httpServer, options = {}) {
         return;
       }
 
+      if (msg.type === 'hangup') {
+        if (role === 'caller' && !callerNotifiedDisconnect) {
+          callerNotifiedDisconnect = true;
+          toDesks(room, { type: 'phone_status', state: 'disconnected', reason: 'caller_hangup', serverTs: rxAt });
+          freeSlot(room, 'caller', ws);
+        }
+        try {
+          ws.close(1000, 'hangup');
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+
       if (msg.type === 'warmup') {
         if (requestedProvider !== 'local-stream-sim') {
           getAdapter(msg.channel);
@@ -602,7 +639,8 @@ export function attachStreamGateway(httpServer, options = {}) {
 
     ws.on('close', () => {
       dbg?.close();
-      if (role === 'caller') {
+      if (role === 'caller' && !callerNotifiedDisconnect) {
+        callerNotifiedDisconnect = true;
         toDesks(room, { type: 'phone_status', state: 'disconnected', serverTs: Date.now() });
         freeSlot(room, 'caller', ws);
       }

@@ -13,6 +13,7 @@ export function CallerPage() {
   const [heard, setHeard] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const [secs, setSecs] = useState(0);
+  const [farField, setFarField] = useState(true);
   const client = useRef<StreamCallClient | null>(null);
   const started = useRef(0);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
@@ -93,7 +94,7 @@ export function CallerPage() {
           setState('ended');
         },
       },
-      { role: 'caller', room },
+      { role: 'caller', room, farField },
     );
     client.current = c;
     holdScreen();
@@ -115,6 +116,14 @@ export function CallerPage() {
     setSpeaking(false);
   };
 
+  const toggleFarField = () => {
+    setFarField((prev) => {
+      const next = !prev;
+      client.current?.setFarField(next);
+      return next;
+    });
+  };
+
   const mm = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   return (
     <main className="caller-page">
@@ -122,11 +131,18 @@ export function CallerPage() {
       <h1>
         <span className="caller-badge">108</span> Saathi caller
       </h1>
+      <button type="button" className={`caller-mic-toggle ${farField ? 'on' : ''}`} onClick={toggleFarField}>
+        {farField ? 'Speaker-range mic: ON (table / arm’s length)' : 'Close-talk mic: ON (near mouth)'}
+      </button>
       {state === 'live' || state === 'connecting' ? (
         <>
           <p className="caller-status">{state === 'connecting' ? 'Connecting to the dispatcher…' : `On call · ${mm}`}</p>
           <div className={`caller-orb ${speaking ? 'on' : ''}`} aria-hidden />
-          <p className="caller-hint">Hold the phone close and speak normally, in Hindi, Gujarati or English.</p>
+          <p className="caller-hint">
+            {farField
+              ? 'Speaker-range mic is ON — speak naturally with the phone on a desk or in your hand (Hindi, Gujarati, or English).'
+              : 'Hold the phone close and speak normally, in Hindi, Gujarati, or English.'}
+          </p>
           {heard && <p className="caller-heard">“{heard}”</p>}
           <button className="caller-end" onClick={end}>
             End call

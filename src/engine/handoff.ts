@@ -19,6 +19,13 @@ export interface PinVersion {
   sourceLineId: string | null;
   sourceSnippet: string | null;
   approvedAt: number;
+  unitType?: 'ALS' | 'BLS';
+  unitCode?: string;
+  baseName?: string;
+  etaMin?: number;
+  hospitalName?: string;
+  hospitalKm?: number;
+  hospitalEtaMin?: number;
 }
 
 export interface CorrectionProposal {
@@ -85,7 +92,10 @@ export function handoffReducer(s: HandoffState, a: HandoffAction): HandoffState 
     case 'DISPATCH': {
       if (s.versions.length) return s; // already dispatched; further changes go through PROPOSE/APPROVE
       const v: PinVersion = { ...a.pin, version: 1, approvedAt: a.at };
-      return deliver({ ...s, versions: [v], log: [...s.log, { at: a.at, text: `Dispatcher sent v1: ${describe(v)}` }] }, a.at);
+      const unitNote = v.unitType
+        ? ` [${v.unitType}${v.unitCode ? ' ' + v.unitCode : ''}${v.etaMin ? `, ~${v.etaMin} min` : ''}${v.hospitalName ? `, ER: ${v.hospitalName}` : ''}]`
+        : '';
+      return deliver({ ...s, versions: [v], log: [...s.log, { at: a.at, text: `Dispatcher sent v1: ${describe(v)}${unitNote}` }] }, a.at);
     }
     case 'PROPOSE': {
       const latest = latestVersion(s);
@@ -108,6 +118,13 @@ export function handoffReducer(s: HandoffState, a: HandoffAction): HandoffState 
         sourceLineId: s.proposal.lineId,
         sourceSnippet: s.proposal.snippet,
         approvedAt: a.at,
+        unitType: latest.unitType,
+        unitCode: latest.unitCode,
+        baseName: latest.baseName,
+        etaMin: latest.etaMin,
+        hospitalName: latest.hospitalName,
+        hospitalKm: latest.hospitalKm,
+        hospitalEtaMin: latest.hospitalEtaMin,
       };
       return deliver(
         { ...s, versions: [...s.versions, v], proposal: null, log: [...s.log, { at: a.at, text: `Dispatcher approved v${v.version}: ${describe(v)}` }] },

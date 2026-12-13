@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocationClaim, LocationPicture } from '../engine/locationModel';
+import type { CaseFields, Urgency } from '../engine/types';
 import { handoffStatus, latestVersion, STATUS_TEXT, type HandoffAction, type HandoffState, type PinVersion } from '../engine/handoff';
+import { buildDispatchPlan, type UnitTier } from '../data/emsFleet';
 import {
   AREA_GEO,
   INDIA_OUTLINE,
@@ -389,6 +391,10 @@ export function HandoffPanel({
   send,
   onFeedback,
   onCallerAtScene,
+  fields,
+  urgency,
+  preferredUnit = null,
+  onSelectUnit,
   compact = false,
 }: {
   compact?: boolean;
@@ -397,11 +403,15 @@ export function HandoffPanel({
   send: (a: HandoffAction) => void;
   onFeedback: (m: string) => void;
   onCallerAtScene: () => void;
+  fields?: CaseFields;
+  urgency?: Urgency;
+  preferredUnit?: UnitTier | null;
+  onSelectUnit?: (u: UnitTier) => void;
 }) {
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [checkedWithCaller, setCheckedWithCaller] = useState(false);
-  const [, setGeoVersion] = useState(0);
+  const [geoVersion, setGeoVersion] = useState(0);
   const triedGeo = useRef<Set<string>>(new Set());
 
   // Optional online India-only fallback lookup for unlisted towns/landmarks (fails silently when offline).
@@ -448,17 +458,43 @@ export function HandoffPanel({
   const status = handoffStatus(handoff);
   const inc = picture.incident;
   const crewPin = handoff.versions.find((v) => v.version === handoff.crewHasVersion) ?? null;
+  const previewArea = inc?.areas[0] ?? picture.caller?.areas[0] ?? picture.unassigned?.areas[0] ?? null;
+  const plan = useMemo(
+    () => (previewArea ? buildDispatchPlan(previewArea, draft, fields, urgency) : null),
+    [previewArea, draft, fields, urgency, geoVersion],
+  );
+  const activeTier: UnitTier = preferredUnit ?? plan?.recommendedTier ?? 'BLS';
+  const activeUnit = plan ? (activeTier === 'ALS' ? plan.alsUnit : plan.blsUnit) : null;
 
   const dispatchWith = (area: string) => {
     if (!inc) return;
     const g = geoFor(area);
+    const areaPlan = buildDispatchPlan(area, draft, fields, urgency);
+    const tier: UnitTier = preferredUnit ?? areaPlan.recommendedTier;
+    const unit = tier === 'ALS' ? areaPlan.alsUnit : areaPlan.blsUnit;
     send({
       type: 'DISPATCH',
       at: Date.now(),
-      pin: { areas: [area], landmark: inc.landmark, lat: draft?.lat ?? g?.lat ?? null, lng: draft?.lng ?? g?.lng ?? null, sourceLineId: inc.lineId, sourceSnippet: inc.snippet },
+      pin: {
+        areas: [area],
+        landmark: inc.landmark,
+        lat: draft?.lat ?? g?.lat ?? null,
+        lng: draft?.lng ?? g?.lng ?? null,
+        sourceLineId: inc.lineId,
+        sourceSnippet: inc.snippet,
+        unitType: tier,
+        unitCode: unit.code,
+        baseName: unit.baseName,
+        etaMin: unit.etaMin,
+        hospitalName: areaPlan.hospital.name,
+        hospitalKm: areaPlan.hospital.distanceKm,
+        hospitalEtaMin: areaPlan.hospital.etaMin,
+      },
     });
     setDraft(null);
-    onFeedback(`Sent v1 to crew: ${area}${inc.landmark ? ' · ' + inc.landmark : ''}.`);
+    onFeedback(
+      `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min): ${area}${inc.landmark ? ' · ' + inc.landmark : ''} · Nearest ER: ${areaPlan.hospital.name}.`,
+    );
   };
   const approveWith = (area: string) => {
     const g = geoFor(area);
@@ -525,14 +561,27 @@ export function HandoffPanel({
       <section className="handoff compact" aria-label="Location and crew handoff">
         <div className={`loc-strip ${status}`} role="status">
           <span className="where">
+            {latest.unitType && (
+              <b className={`unit-tag ${latest.unitType.toLowerCase()}`}>
+                {latest.unitType}
+                {latest.etaMin ? ` ~${latest.etaMin}m` : ''}
+              </b>
+            )}{' '}
             Location v{latest.version}: {latest.areas.join(' / ')}
             {latest.landmark ? ` · ${latest.landmark}` : ''}
+            {latest.hospitalName ? ` · ER: ${latest.hospitalName}` : ''}
           </span>
           <span className="st">{STATUS_TEXT[status]}</span>
           <button type="button" onClick={() => setExpanded(true)}>
             Show map
           </button>
         </div>
+        {latest.unitType && (
+          <p className="caller-eta-line">
+            <b>Tell caller:</b> “108 {latest.unitType} ambulance ({latest.unitCode}) sent — reaching in ~{latest.etaMin} min. Nearest ER:{' '}
+            {latest.hospitalName}.”
+          </p>
+        )}
         {proposalBlock}
         {uncertainNote}
         <div className="crew-row">
@@ -592,6 +641,48 @@ export function HandoffPanel({
         </div>
       )}
 
+      {!latest && plan && activeUnit && (
+        <div className="dispatch-plan" aria-label="Ambulance and nearest hospital recommendation">
+          <div className="plan-head">
+            <span className={`tier-badge ${plan.recommendedTier.toLowerCase()}`}>{plan.recommendedTier} recommended</span>
+            <span className="plan-reason">{plan.reason}</span>
+          </div>
+          <div className="unit-choices" role="radiogroup" aria-label="Select ambulance tier">
+            {(['ALS', 'BLS'] as const).map((tier) => {
+              const u = tier === 'ALS' ? plan.alsUnit : plan.blsUnit;
+              const selected = activeTier === tier;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`unit-choice ${selected ? 'active' : ''} ${tier.toLowerCase()}`}
+                  onClick={() => onSelectUnit?.(tier)}
+                >
+                  <b>
+                    {tier} · ~{u.etaMin} min
+                  </b>
+                  <small>
+                    {u.code} · {u.baseName} ({u.distanceKm.toFixed(1)} km)
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+          <div className="er-hint">
+            <b>Nearest ER:</b> {plan.hospital.name} ({plan.hospital.distanceKm.toFixed(1)} km · ~{plan.hospital.etaMin} min from scene)
+          </div>
+        </div>
+      )}
+
+      {latest?.unitType && (
+        <p className="caller-eta-line">
+          <b>Dispatched:</b> {latest.unitType} {latest.unitCode} ({latest.baseName}, ~{latest.etaMin} min ETA) · <b>Nearest ER:</b>{' '}
+          {latest.hospitalName}
+        </p>
+      )}
+
       {!latest && inc && (
         <div className="loc-actions">
           {(inc.precision === 'ambiguous' || inc.unclear) && (
@@ -607,7 +698,8 @@ export function HandoffPanel({
               disabled={(inc.precision === 'ambiguous' || Boolean(inc.unclear)) && !checkedWithCaller}
               onClick={() => dispatchWith(a)}
             >
-              Confirm pin: {pinLabel(a)} &amp; send to crew
+              Confirm pin: {pinLabel(a)} &amp; send {activeTier}
+              {activeUnit ? ` (~${activeUnit.etaMin} min)` : ''}
             </button>
           ))}
         </div>

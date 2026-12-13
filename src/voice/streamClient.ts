@@ -50,6 +50,8 @@ export interface StreamClientOptions {
   /** Phone call mode: the dispatcher desk and the caller's phone join the same room code. */
   role?: 'desk' | 'caller';
   room?: string;
+  /** Speaker / far-field phone mic boost (+9 dB pre-amp + limiter + relaxed close-talk attenuation). */
+  farField?: boolean;
 }
 
 interface BufferedFrame {
@@ -72,8 +74,11 @@ export class StreamCallClient {
   private stream: MediaStream | null = null;
   private ctx: AudioContext | null = null;
   private processor: ScriptProcessorNode | null = null;
+  private boostGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private muteGain: GainNode | null = null;
   private vad: VoiceActivityDetector;
+  private farField: boolean;
   private stopped = false;
   private hasConnectedOnce = false;
   private seq = 0;
@@ -99,6 +104,7 @@ export class StreamCallClient {
     this.channel = opts.channel ?? 'caller';
     this.maxReconnectFrames = opts.maxReconnectFrames ?? 30;
     this.role = opts.role && opts.room ? opts.role : null;
+    this.farField = Boolean(opts.farField);
     const proto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
     const q = new URLSearchParams();
@@ -111,7 +117,38 @@ export class StreamCallClient {
     this.wsUrl = opts.wsUrl ?? `${proto}//${host}/ws/stream${qs ? `?${qs}` : ''}`;
     // 700 ms: people pause mid-sentence ("Hello… am I audible?"). A 350 ms hangover cut every pause into a separate
     // 0.3–0.8 s fragment, and each fragment was transcribed alone, without context ("My name Oliver").
-    this.vad = new VoiceActivityDetector({ sampleRate: 16000, frameMs: this.chunkMs, hangoverMs: 700 });
+    this.vad = new VoiceActivityDetector({
+      sampleRate: 16000,
+      frameMs: this.chunkMs,
+      hangoverMs: 700,
+      baseThreshold: this.farField ? 0.0024 : 0.004,
+      minSpeechRatio: this.farField ? 1.8 : 2.2,
+    });
+  }
+
+  /** Toggle speaker-range / far-field microphone sensitivity and pre-amp boost live during a call. */
+  setFarField(enabled: boolean) {
+    this.farField = enabled;
+    if (this.boostGain) {
+      this.boostGain.gain.value = enabled ? 2.8 : 1.0;
+    }
+    this.vad.setSensitivity({
+      baseThreshold: enabled ? 0.0024 : 0.004,
+      minSpeechRatio: enabled ? 1.8 : 2.2,
+    });
+    this.stream?.getAudioTracks().forEach((track) => {
+      track
+        .applyConstraints?.({
+          echoCancellation: !enabled,
+          noiseSuppression: !enabled,
+          autoGainControl: true,
+        })
+        ?.catch(() => undefined);
+    });
+  }
+
+  isFarField(): boolean {
+    return this.farField;
   }
 
   async startMicrophone(): Promise<boolean> {
@@ -129,9 +166,19 @@ export class StreamCallClient {
       this.ctx = null;
     }
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      const constraints: MediaTrackConstraints = this.farField
+        ? { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
+        : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+      } catch (err) {
+        const errName = (err as { name?: string })?.name;
+        if (errName === 'OverconstrainedError' || errName === 'TypeError') {
+          this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          throw err;
+        }
+      }
     } catch {
       this.ctx?.close().catch(() => undefined);
       this.ctx = null;
@@ -153,6 +200,19 @@ export class StreamCallClient {
     const src = this.ctx.createMediaStreamSource(this.stream);
     const bufSize = 2048;
     this.processor = this.ctx.createScriptProcessor(bufSize, 1, 1);
+    // Speaker / far-field boost (+9 dB gain + brickwall compressor/limiter so distant voices are clear without clipping)
+    this.boostGain = this.ctx.createGain();
+    this.boostGain.gain.value = this.farField ? 2.8 : 1.0;
+    if (typeof this.ctx.createDynamicsCompressor === 'function') {
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.value = -10;
+      this.compressor.knee.value = 12;
+      this.compressor.ratio.value = 8;
+      this.compressor.attack.value = 0.003;
+      this.compressor.release.value = 0.15;
+    } else {
+      this.compressor = null;
+    }
     // AUD-04 fix: mute output path with GainNode(0) so live mic never feeds back to speakers
     this.muteGain = this.ctx.createGain();
     this.muteGain.gain.value = 0;
@@ -205,7 +265,14 @@ export class StreamCallClient {
       }
     };
 
-    src.connect(this.processor);
+    if (this.compressor) {
+      src.connect(this.boostGain);
+      this.boostGain.connect(this.compressor);
+      this.compressor.connect(this.processor);
+    } else {
+      src.connect(this.boostGain);
+      this.boostGain.connect(this.processor);
+    }
     this.processor.connect(this.muteGain);
     this.muteGain.connect(this.ctx.destination);
     return true;
@@ -324,12 +391,18 @@ export class StreamCallClient {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (this.connectTimer) {
         clearTimeout(this.connectTimer);
         this.connectTimer = null;
       }
       if (this.stopped) return;
+      // Normal room closure (1000 / 4409) in phone-caller mode means the dispatcher ended the call.
+      if (this.role === 'caller' && (ev?.code === 1000 || ev?.code === 4409)) {
+        this.stop();
+        this.handlers.onCallEnded?.();
+        return;
+      }
       this.scheduleReconnect();
     };
 
@@ -401,6 +474,7 @@ export class StreamCallClient {
   }
 
   stop() {
+    const wasStopped = this.stopped;
     this.stopped = true;
     this.reconnectQueue = [];
     this.utteranceTimestamps.clear();
@@ -412,11 +486,24 @@ export class StreamCallClient {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    try {
-      this.ws?.close();
-    } catch {
-      /* ignore */
+    if (!wasStopped && this.role && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(JSON.stringify({ type: 'hangup' }));
+      } catch {
+        /* ignore */
+      }
     }
+    try {
+      this.ws?.close(1000, 'hangup');
+    } catch {
+      try {
+        this.ws?.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    this.boostGain?.disconnect();
+    this.compressor?.disconnect();
     this.processor?.disconnect();
     this.muteGain?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());

@@ -192,4 +192,74 @@ describe('phone call client', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('bidirectional hangup: phone.stop() sends hangup to desk once, and 1000 close ends phone without reconnecting', async () => {
+    const url = await start();
+    vi.stubGlobal('WebSocket', WebSocket);
+    try {
+      const deskPeers: string[] = [];
+      const desk = new StreamCallClient(
+        quietHandlers({ onPeer: (st) => deskPeers.push(st) }),
+        { wsUrl: url('desk', '8888'), role: 'desk', room: '8888' },
+      );
+      desk.listen();
+      await sleep(80);
+
+      const phone = new StreamCallClient(quietHandlers(), {
+        wsUrl: url('caller', '8888'),
+        role: 'caller',
+        room: '8888',
+        farField: true,
+      });
+      expect(phone.isFarField()).toBe(true);
+      phone.setFarField(false);
+      expect(phone.isFarField()).toBe(false);
+      phone.connectSocket();
+      await sleep(100);
+      expect(deskPeers).toEqual(['connected']);
+
+      // Caller ends call from phone -> desk immediately gets single disconnected status
+      phone.stop();
+      await sleep(120);
+      expect(deskPeers).toEqual(['connected', 'disconnected']);
+      desk.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('caller treats proxy-coalesced 1000 close as call_ended without entering reconnect loop', () => {
+    let sock: { onopen: (() => void) | null; onclose: ((ev: { code: number }) => void) | null } | null = null;
+    class FakeWs {
+      static OPEN = 1;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: ((ev: { code: number }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        sock = this;
+      }
+      send() {}
+      close() {}
+    }
+    vi.stubGlobal('WebSocket', FakeWs);
+    try {
+      const states: string[] = [];
+      let ended = 0;
+      const phone = new StreamCallClient(
+        quietHandlers({ onStateChange: (s) => states.push(s), onCallEnded: () => (ended += 1) }),
+        { wsUrl: 'ws://x/ws/stream?role=caller&room=9999', role: 'caller', room: '9999', farField: true },
+      );
+      phone.connectSocket();
+      sock!.onopen?.();
+      // Proxy closes socket with 1000 even if call_ended JSON frame was stripped
+      sock!.onclose?.({ code: 1000 });
+      expect(ended).toBe(1);
+      expect(states).not.toContain('reconnecting');
+      phone.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

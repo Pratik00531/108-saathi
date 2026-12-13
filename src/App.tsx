@@ -27,7 +27,8 @@ import { DictionaryDrawer } from './components/DictionaryDrawer';
 import { Icon } from './components/Icon';
 import { ProtocolPanel, UrgencyBanner } from './components/DecisionPanel';
 import { parseCommand } from './voice/commands';
-import { parseHandoffCommand } from './voice/handoffCommands';
+import { parseHandoffCommand, parseUnitPreference } from './voice/handoffCommands';
+import { buildDispatchPlan, type UnitTier } from './data/emsFleet';
 import { deriveLocations, sameLocation } from './engine/locationModel';
 import { handoffReducer, initialHandoff, latestVersion, type HandoffAction } from './engine/handoff';
 import { matchAreas } from './engine/extractor';
@@ -47,7 +48,7 @@ import type { DemoLine } from './data/demoCalls';
 
 const LIBRARY = libraryJson as ProtocolCard[];
 const sttCache = new Map<string, Promise<EngineResult>>();
-const QUICK = ['confirm bleeding', 'not breathing', 'confirm location', 'dispatch ambulance', 'approve correction', 'read card', 'urgency critical'];
+const QUICK = ['confirm bleeding', 'not breathing', 'confirm location', 'dispatch ALS', 'dispatch BLS', 'approve correction', 'read card', 'urgency critical'];
 
 const INITIAL_TELEMETRY: StreamingTelemetry = {
   provider: 'local',
@@ -201,6 +202,9 @@ export default function App() {
   const [manifest, setManifest] = useState<AudioManifest | null>(null);
   const [customDict, setCustomDict] = useState<DictionaryEntry[]>(() => getCustomDictionary());
   const [dictOpen, setDictOpen] = useState(false);
+  const [preferredUnit, setPreferredUnit] = useState<UnitTier | null>(null);
+  const preferredUnitRef = useRef<UnitTier | null>(null);
+  preferredUnitRef.current = preferredUnit;
 
   const sessionRef = useRef<StreamingIntelligenceSession | null>(null);
   if (!sessionRef.current) {
@@ -311,6 +315,7 @@ export default function App() {
     setCallerAtScene(false);
     setLinkedTo(null);
     setNotSame([]);
+    setPreferredUnit(null);
     setFeedback('');
   };
 
@@ -580,9 +585,15 @@ export default function App() {
         ...streamHandlers(run, () => setFeedback('Lost the connection to the server. Press Phone call again.')),
         onPeer: (st) => {
           if (runId.current !== run) return;
-          setPhone((p) => (p ? { ...p, status: st } : p));
-          if (st === 'connected') callStart.current = Date.now();
-          setFeedback(st === 'connected' ? 'Caller phone connected. Talk to the caller.' : 'The caller phone hung up.');
+          if (st === 'connected') {
+            setPhone((p) => (p ? { ...p, status: 'connected' } : p));
+            callStart.current = Date.now();
+            setFeedback('Caller phone connected. Talk to the caller.');
+          } else {
+            // Caller ended the call on the phone: end the active call on the laptop desk as well.
+            stopAll();
+            setFeedback('Caller ended the phone call.');
+          }
         },
       },
       { role: 'desk', room: code },
@@ -634,6 +645,13 @@ export default function App() {
       setFeedback(picture.caller ? `Caller is at the scene: incident location = ${picture.caller.areas.join(' / ') || 'caller location'}.` : 'Noted: caller is at the scene.');
       return true;
     }
+    if (intent === 'select_als' || intent === 'select_bls') {
+      const tier: UnitTier = intent === 'select_als' ? 'ALS' : 'BLS';
+      setPreferredUnit(tier);
+      dispatch({ type: 'AUDIT', actor: 'dispatcher', text: `Selected ${tier} ambulance tier`, at: now });
+      setFeedback(`${tier} ambulance selected for dispatch.`);
+      return true;
+    }
     if (intent === 'dispatch') {
       if (latest) return setFeedback(`Already sent (v${latest.version}). Corrections need approval.`), true;
       const areas = inc?.areas ?? [];
@@ -642,8 +660,35 @@ export default function App() {
         return true;
       }
       const g = geoFor(areas[0]);
-      sendHandoff({ type: 'DISPATCH', at: now, pin: { areas, landmark: inc.landmark, lat: g?.lat ?? null, lng: g?.lng ?? null, sourceLineId: inc.lineId, sourceSnippet: inc.snippet } });
-      setFeedback(`Sent v1 to crew: ${areas[0]}${inc.landmark ? ' · ' + inc.landmark : ''}.`);
+      const curState = stateRef.current;
+      const curUrgency = curState.urgencyOverride ?? computeUrgency(curState.fields).level;
+      const explicitTier = parseUnitPreference(text);
+      if (explicitTier) setPreferredUnit(explicitTier);
+      const areaPlan = buildDispatchPlan(areas[0], g ? { lat: g.lat, lng: g.lng } : null, curState.fields, curUrgency);
+      const tier: UnitTier = explicitTier ?? preferredUnitRef.current ?? areaPlan.recommendedTier;
+      const unit = tier === 'ALS' ? areaPlan.alsUnit : areaPlan.blsUnit;
+      sendHandoff({
+        type: 'DISPATCH',
+        at: now,
+        pin: {
+          areas,
+          landmark: inc.landmark,
+          lat: g?.lat ?? null,
+          lng: g?.lng ?? null,
+          sourceLineId: inc.lineId,
+          sourceSnippet: inc.snippet,
+          unitType: tier,
+          unitCode: unit.code,
+          baseName: unit.baseName,
+          etaMin: unit.etaMin,
+          hospitalName: areaPlan.hospital.name,
+          hospitalKm: areaPlan.hospital.distanceKm,
+          hospitalEtaMin: areaPlan.hospital.etaMin,
+        },
+      });
+      setFeedback(
+        `Sent v1 to ${tier} (${unit.code}, ~${unit.etaMin} min): ${areas[0]}${inc.landmark ? ' · ' + inc.landmark : ''} · Nearest ER: ${areaPlan.hospital.name}.`,
+      );
       return true;
     }
     if (intent === 'approve') {
@@ -912,6 +957,14 @@ export default function App() {
       send={sendHandoff}
       onFeedback={setFeedback}
       onCallerAtScene={() => setCallerAtScene(true)}
+      fields={state.fields}
+      urgency={level}
+      preferredUnit={preferredUnit}
+      onSelectUnit={(tier) => {
+        setPreferredUnit(tier);
+        dispatch({ type: 'AUDIT', actor: 'dispatcher', text: `Selected ${tier} ambulance tier`, at: Date.now() });
+        setFeedback(`${tier} ambulance selected.`);
+      }}
       compact={dispatched}
     />
   );

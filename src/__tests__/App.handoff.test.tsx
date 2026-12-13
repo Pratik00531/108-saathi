@@ -102,6 +102,28 @@ describe('108 Saathi – map & crew handoff (simulated)', () => {
     expect(container.querySelector('[data-testid="learn-pill-location"]')).toBeNull();
     expect(container.textContent).toContain('Zero-Edit: 100%');
     expect(container.textContent).not.toContain('Zero-Edit: 0%');
+    // Dispatched strip shows selected ambulance tier, ETA, and nearest receiving ER
+    expect(container.textContent).toMatch(/Nearest ER:\s*LG Hospital/i);
+  });
+
+  it('recommends ALS on critical bleeding, allows 1-click BLS/ALS selection, and gives caller ETA & ER line', async () => {
+    await act(async () => button(container, 'Play demo call').click());
+    for (let i = 0; i < 60; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+    }
+    await say('caller is at the scene');
+    const planBox = container.querySelector('.dispatch-plan');
+    expect(planBox).not.toBeNull();
+    expect(planBox!.textContent).toContain('ALS recommended');
+    expect(planBox!.textContent).toMatch(/Nearest ER:/);
+
+    await say('dispatch ALS');
+    const strip = container.querySelector('.handoff')!.textContent!;
+    expect(strip).toContain('Tell caller:');
+    expect(strip).toContain('ALS');
+    expect(strip).toMatch(/Nearest ER:/);
   });
 });
 

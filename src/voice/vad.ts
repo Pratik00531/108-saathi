@@ -130,8 +130,8 @@ export class VoiceActivityDetector {
   private readonly preSpeechFrames: number;
   private readonly hangoverMs: number;
   private readonly maxUtteranceMs: number;
-  private readonly baseThreshold: number;
-  private readonly minSpeechRatio: number;
+  private baseThreshold: number;
+  private minSpeechRatio: number;
   private readonly bandFilter: SpeechBandFilter;
 
   private noiseFloor = 0.002;
@@ -161,6 +161,11 @@ export class VoiceActivityDetector {
 
   getState() {
     return { inSpeech: this.inSpeech, noiseFloor: this.noiseFloor, speechMs: this.speechMs };
+  }
+
+  setSensitivity(opts: { baseThreshold?: number; minSpeechRatio?: number }) {
+    if (typeof opts.baseThreshold === 'number' && opts.baseThreshold > 0) this.baseThreshold = opts.baseThreshold;
+    if (typeof opts.minSpeechRatio === 'number' && opts.minSpeechRatio > 0) this.minSpeechRatio = opts.minSpeechRatio;
   }
 
   processFrame(frame: Float32Array | Int16Array): VadFrameResult {

@@ -586,3 +586,108 @@ button.big { padding: 10px 16px; font-size: 15px; }
   border-radius: 6px;
   padding: 8px 10px;
 }
+
+/* ===== ALS/BLS ambulance tier, base ETA & nearest receiving ER ===== */
+.dispatch-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tier-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.tier-badge.als {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+.tier-badge.bls {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+.plan-reason {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.unit-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.unit-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--rule);
+  background: #fff;
+  cursor: pointer;
+  color: var(--ink);
+}
+.unit-choice b {
+  font-size: 12.5px;
+}
+.unit-choice small {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.25;
+}
+.unit-choice.active.als {
+  border-color: var(--signal);
+  background: #fff5f5;
+}
+.unit-choice.active.bls {
+  border-color: var(--green);
+  background: #f0fdf4;
+}
+.er-hint {
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding-top: 2px;
+  border-top: 1px dashed var(--rule);
+}
+.unit-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-right: 4px;
+}
+.unit-tag.als {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.unit-tag.bls {
+  background: #dcfce7;
+  color: #166534;
+}
+.caller-eta-line {
+  margin: 0;
+  padding: 6px 9px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #14532d;
+}

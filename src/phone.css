@@ -25,6 +25,8 @@
 .caller-hint { color: var(--ink-soft); font-size: 15px; }
 .caller-heard { font-size: 18px; font-weight: 700; }
 .caller-msg { color: var(--signal); font-weight: 700; }
+.caller-mic-toggle { font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--rule); background: #fff; color: var(--ink-soft); cursor: pointer; }
+.caller-mic-toggle.on { background: #e8f5ec; border-color: var(--green); color: #166534; }
 /* once the phone is connected, the QR is no longer needed: keep the panel to one slim line */
 .phone-panel.connected { grid-template-columns: 1fr auto; padding: 6px 14px; }
 .phone-panel.connected .phone-qr, .phone-panel.connected .phone-link, .phone-panel.connected .phone-code { display: none; }
